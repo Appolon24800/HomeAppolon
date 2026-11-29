@@ -87,7 +87,9 @@ A debug build uses a different key and must be uninstalled first.
 Every push to `main` runs unit tests, builds a signed release APK, and publishes
 a GitHub release with the APK and its SHA-256 checksum. You can also run
 `Build and release APK` manually from the repository's Actions tab on `main`.
-Failed tests or builds do not publish a release.
+Failed tests or builds do not publish a release. To run the same pipeline on a
+branch without publishing, start it manually with `publish` turned off; the APK
+and the emulator smoke diagnostics are then only saved as workflow artifacts.
 
 Release versions use `1.0.<workflow run number>`. Android's version code uses
 the workflow run number plus one, starting above the original version code of 1.

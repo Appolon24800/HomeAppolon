@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub release. Off only builds and tests.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -14,7 +19,8 @@ concurrency:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    # A manual run may target any branch, to measure or verify the pipeline.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -42,6 +48,12 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          # Main saves the Gradle build cache that later runs restore, so
+          # unchanged modules compile, test and lint from cache. Post-build
+          # cache cleanup would discard what the next run needs.
+          cache-read-only: false
+          cache-cleanup: none
 
       - name: Restore signing key
         env:
@@ -110,6 +122,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub release
+        if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
