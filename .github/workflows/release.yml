@@ -53,7 +53,7 @@ jobs:
           # unchanged modules compile, test and lint from cache. Post-build
           # cache cleanup would discard what the next run needs.
           cache-read-only: false
-          cache-cleanup: none
+          cache-cleanup: never
 
       - name: Restore signing key
         env:
