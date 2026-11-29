@@ -9,9 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import dev.appolon.homelab.ui.HomeScreen
 
 class MainActivity : ComponentActivity() {
@@ -22,14 +19,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Draw edge-to-edge: the status bar (clock, icons, battery) stays
+        // visible and the app content renders behind it.
         enableEdgeToEdge()
-        // Hide the status bar (clock, wifi, battery) while the app is in the
-        // foreground. Swipe down from the top edge to reveal it temporarily.
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars())
-            systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
         externalUrl = intent?.dataString
         setContent {
             HomeScreen(externalUrl = externalUrl, externalRequestId = externalRequestId)
