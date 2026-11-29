@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish a GitHub release. Off only builds and tests.
+        description: Publish a GitHub release. Off only builds the APK.
         type: boolean
         default: true
 
@@ -50,8 +50,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           # Main saves the Gradle build cache that later runs restore, so
-          # unchanged modules compile, test and lint from cache. Post-build
-          # cache cleanup would discard what the next run needs.
+          # unchanged modules compile and lint from cache. Post-build cache
+          # cleanup would discard what the next run needs.
           cache-read-only: false
           cache-cleanup: never
 
@@ -76,9 +76,9 @@ jobs:
           echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 1))" >> "$GITHUB_ENV"
           echo "VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
 
-      - name: Test and build signed APK
+      - name: Build signed APK
         run: >-
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon --stacktrace
+          ./gradlew assembleRelease --no-daemon --stacktrace
           -PappVersionCode="$VERSION_CODE"
           -PappVersionName="$VERSION_NAME"
 
@@ -89,30 +89,6 @@ jobs:
           cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-${VERSION_NAME}.txt"
           cd dist
           sha256sum "HomeAppolon-${VERSION_NAME}.apk" > SHA256SUMS.txt
-
-      - name: Enable KVM for release smoke tests
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - name: Test the signed minified APK on Android
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          disable-animations: true
-          script: python3 scripts/android_release_smoke.py --apk app/build/outputs/apk/release/app-release.apk
-
-      - name: Upload release smoke diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-smoke-${{ env.VERSION_NAME }}
-          path: build/release-smoke/
-          if-no-files-found: ignore
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

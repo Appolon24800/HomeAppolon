@@ -84,12 +84,11 @@ A debug build uses a different key and must be uninstalled first.
 
 ## Automatic releases
 
-Every push to `main` runs unit tests, builds a signed release APK, and publishes
-a GitHub release with the APK and its SHA-256 checksum. You can also run
-`Build and release APK` manually from the repository's Actions tab on `main`.
-Failed tests or builds do not publish a release. To run the same pipeline on a
-branch without publishing, start it manually with `publish` turned off; the APK
-and the emulator smoke diagnostics are then only saved as workflow artifacts.
+Every push to `main` builds a signed release APK and publishes a GitHub release
+with the APK and its SHA-256 checksum, so Obtainium picks it up as an update.
+No tests run in the release workflow. Failed builds do not publish a release.
+To run the same build on a branch without publishing, start it manually with
+`publish` turned off; the APK is then only saved as a workflow artifact.
 
 Release versions use `1.0.<workflow run number>`. Android's version code uses
 the workflow run number plus one, starting above the original version code of 1.

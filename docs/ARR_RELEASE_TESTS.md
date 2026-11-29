@@ -1,8 +1,10 @@
 # Release crash regression tests
 
-Unit tests do not run R8. Before publishing, CI now installs the signed,
-minified APK on an Android emulator and runs `scripts/android_release_smoke.py`.
-The script checks Sonarr and Radarr library data, server switching, settings
+Unit tests do not run R8. Run `scripts/android_release_smoke.py` by hand
+before publishing a release: it installs the signed, minified APK on an Android
+emulator. The release workflow does not run it or the unit tests; it only
+builds and publishes the APK. The script checks Sonarr and Radarr library data,
+server switching, settings
 client creation, duplicate warm deep links, and repeated cold starts. Its local
 fixture server rejects SignalR negotiation to exercise failure handling too.
 
