@@ -135,7 +135,31 @@ def main():
             (args.output / 'crash.txt').write_text(stack)
             raise AssertionError('App crashed. See release-smoke/crash.txt and the APK mapping.')
 
+    def dismiss_system_anr(root):
+        # A slow emulator can raise a system "isn't responding" dialog for
+        # another app, usually the launcher. It hides the app from the
+        # hierarchy dump, so choose Wait and record it.
+        dialog = next((n for n in root.iter('node') if n.get('package') == 'android'
+                       and "isn't responding" in n.get('text', '')), None)
+        if dialog is None:
+            return False
+        with (args.output / 'system-anr.txt').open('a') as log:
+            log.write(dialog.get('text', '') + '\n')
+        wait = next((n for n in root.iter('node') if n.get('text', '') == 'Wait'), None)
+        if wait is not None:
+            x1, y1, x2, y2 = map(int, re.findall(r'\d+', wait.get('bounds')))
+            adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+            time.sleep(1)
+        return True
+
     def document():
+        for _ in range(3):
+            root = dump()
+            if not dismiss_system_anr(root):
+                return root
+        raise RuntimeError('A system "isn\'t responding" dialog keeps covering the app')
+
+    def dump():
         # A busy emulator can omit or truncate a dump even when the dump
         # command succeeds. Retry both commands and XML parsing together.
         for attempt in range(3):
