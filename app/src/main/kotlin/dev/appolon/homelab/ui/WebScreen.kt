@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,6 +108,22 @@ fun WebScreen(
     authBaseUrl: String = dev.appolon.homelab.data.PocketId.WELL_KNOWN_BASE_URL,
     onSignedInToService: (() -> Unit)? = null,
     onAuthPage: (() -> Unit)? = null,
+) {
+    // The WebView loads target.url once, when its instance is created. A new
+    // target gets a new instance: reusing the old one keeps the previous page
+    // on screen while the top bar names the new one.
+    key(target) {
+        WebScreenPage(target, onClose, authBaseUrl, onSignedInToService, onAuthPage)
+    }
+}
+
+@Composable
+private fun WebScreenPage(
+    target: WebTarget,
+    onClose: () -> Unit,
+    authBaseUrl: String,
+    onSignedInToService: (() -> Unit)?,
+    onAuthPage: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val currentOnSignedIn by rememberUpdatedState(onSignedInToService)

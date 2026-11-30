@@ -54,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -179,18 +180,23 @@ fun HomeScreen(
 
     // A service that needs PocketID goes through the native sign-in (its
     // passkey approval runs in the system browser), then reopens by itself.
-    var resumeAfterLogin by remember { mutableStateOf<String?>(null) }
+    // Saved across activity recreation: the passkey approval runs in the
+    // system browser, so the activity can be recreated while it waits.
+    var resumeAfterLogin by rememberSaveable { mutableStateOf<String?>(null) }
     var authCheck by remember { mutableStateOf<Job?>(null) }
     val signInThenOpen: (String) -> Unit = { url ->
         resumeAfterLogin = url
         vm.closeWeb()
         vm.openLogin()
     }
-    LaunchedEffect(state.loginOpen) {
+    // Also keyed on accountUser: after a process death the stored session
+    // returns to the cookie jar asynchronously, and accountUser is set once
+    // it has. Until then the link stays saved here.
+    LaunchedEffect(state.loginOpen, state.accountUser) {
         if (state.loginOpen) return@LaunchedEffect
         val url = resumeAfterLogin ?: return@LaunchedEffect
-        resumeAfterLogin = null
         if (PocketId.hasSession(state.accountUrl.ifBlank { PocketId.WELL_KNOWN_BASE_URL })) {
+            resumeAfterLogin = null
             openService(url, null)
         }
     }

@@ -22,7 +22,10 @@ class MainActivity : ComponentActivity() {
         // Draw edge-to-edge: the status bar (clock, icons, battery) stays
         // visible and the app content renders behind it.
         enableEdgeToEdge()
-        externalUrl = intent?.dataString
+        // Only a first creation reads the launch intent's link. The intent
+        // keeps that link after it was opened, so reading it again on a
+        // recreated activity would reopen the old link.
+        externalUrl = launchLink(intent?.dataString, restored = savedInstanceState != null)
         setContent {
             HomeScreen(externalUrl = externalUrl, externalRequestId = externalRequestId)
         }
@@ -35,3 +38,11 @@ class MainActivity : ComponentActivity() {
         externalRequestId++
     }
 }
+
+/**
+ * The link a creating activity should open. A restored activity opened none:
+ * it was not launched with this link now, and its saved state holds anything
+ * still waiting to be opened.
+ */
+internal fun launchLink(dataString: String?, restored: Boolean): String? =
+    if (restored) null else dataString
