@@ -86,9 +86,14 @@ A debug build uses a different key and must be uninstalled first.
 
 Every push to `main` builds a signed release APK and publishes a GitHub release
 with the APK and its SHA-256 checksum, so Obtainium picks it up as an update.
-No tests run in the release workflow. Failed builds do not publish a release.
-To run the same build on a branch without publishing, start it manually with
-`publish` turned off; the APK is then only saved as a workflow artifact.
+The same job publishes a GHCR image at
+`ghcr.io/appolon24800/homeappolon`. The image serves the APK and checksum from
+nginx for machines that need a container endpoint. Failed builds do not publish
+a release or image.
+
+Pull requests and pushes to `main` run `.github/workflows/ci.yml`. That pipeline
+runs the unit tests and Android lint, then builds the debug app and Android test
+APK. The release workflow is limited to `main`.
 
 Release versions use `1.0.<workflow run number>`. Android's version code uses
 the workflow run number plus one, starting above the original version code of 1.
@@ -105,6 +110,9 @@ The workflow needs these repository Actions secrets:
 Keep a private backup of the signing key. Do not commit it or replace it when
 publishing updates. The repository's `well-known/assetlinks.json` also references
 the existing key for passkey authentication.
+
+This repository uses `main` as its only branch. Changes merge into `main`, and a
+push to `main` starts CI and the signed release pipeline.
 
 ## Build
 

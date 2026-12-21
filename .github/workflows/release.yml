@@ -19,12 +19,12 @@ concurrency:
 
 jobs:
   release:
-    # A manual run may target any branch, to measure or verify the pipeline.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
+      packages: write
     env:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -96,6 +96,35 @@ jobs:
           name: HomeAppolon-${{ env.VERSION_NAME }}
           path: dist/
           if-no-files-found: error
+
+      - name: Build release image
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          VERSION_NAME: ${{ env.VERSION_NAME }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE_NAME=$image" >> "$GITHUB_ENV"
+          docker build \
+            --build-arg VERSION="$VERSION_NAME" \
+            --build-arg REVISION="$REVISION" \
+            --tag "$image:$VERSION_NAME" \
+            --tag "$image:latest" \
+            --file docker/release/Dockerfile .
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Push release image
+        if: github.event_name == 'push' || inputs.publish
+        run: |
+          set -euo pipefail
+          docker push "$IMAGE_NAME:$VERSION_NAME"
+          docker push "$IMAGE_NAME:latest"
 
       - name: Publish GitHub release
         if: github.event_name == 'push' || inputs.publish
