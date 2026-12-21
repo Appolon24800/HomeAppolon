@@ -468,3 +468,23 @@ The latest Android regression pass succeeded in
 `build/audit/final-android-browser-flow-tests.log`. The optional private provisioning
 check skipped because its input file had already been deleted; it passed separately
 when the file was present. The current release APK was restored to the emulator.
+
+## Dashboard revamp
+
+The 2026-12-20 dashboard pass replaced the flat service list with a control-room
+layout. The home screen now has a service overview card, two-column service
+cards, pinned and offline status treatments, count-aware group headers, and a
+config-driven title and subtitle in the top bar. Homer colors still override the
+fallback palette. The shared native *arr shell uses the same fallback colors,
+section markers, top-bar surfaces, and bottom switcher surface.
+
+The release APK built with R8 and installed on the `homelab_test` emulator.
+Manual checks covered launch, search, clearing search, pinning a service, the
+Favorites section, and the updated counts. The project Android check script
+passed with unit tests, lint, the debug APK, and the Android test APK.
+
+The final 2026-12-20 tree completed `bash scripts/check_android.sh` after the
+shared-shell edits. Unit tests, lint, the debug APK, and the Android test APK all
+passed. The focused dashboard test source compiled. A connected instrumentation
+run was not completed because Gradle targeted both attached devices and refused
+to install the debug APK over the newer release version already on the emulator.

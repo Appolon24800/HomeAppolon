@@ -91,6 +91,10 @@ fun ArrScaffold(
                         }
                     },
                     actions = actions,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                     scrollBehavior = behavior,
                 )
                 filterBar()
