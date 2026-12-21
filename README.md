@@ -87,7 +87,7 @@ A debug build uses a different key and must be uninstalled first.
 Every push to `main` builds a signed release APK and publishes a GitHub release
 with the APK and its SHA-256 checksum, so Obtainium picks it up as an update.
 The same job publishes a GHCR image at
-`ghcr.io/appolon24800/homeappolon`. The image serves the APK and checksum from
+`ghcr.io/appolon24800/homeappolon-release`. The image serves the APK and checksum from
 nginx for machines that need a container endpoint. Failed builds do not publish
 a release or image.
 
