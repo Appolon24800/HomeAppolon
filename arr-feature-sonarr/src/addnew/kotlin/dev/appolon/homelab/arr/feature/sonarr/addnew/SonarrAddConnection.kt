@@ -28,15 +28,13 @@ import dev.appolon.homelab.arr.net.DefaultArrClientFactory
 import dev.appolon.homelab.arr.net.ServerEndpoint
 import dev.appolon.homelab.arr.net.TrustSpec
 import dev.appolon.homelab.arr.net.arrError
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
@@ -68,9 +66,10 @@ class SonarrAddConnection(
         val languageProfileApi = SonarrCalendarApis.languageProfile(retrofit)
         val rootFolderApi = SonarrSystemApis.rootFolder(retrofit)
         val tagApi = SonarrSystemApis.tag(retrofit)
+        val seriesApi = SonarrLibraryApis.series(retrofit)
         return SonarrAddApis(
-            seriesApi = SonarrLibraryApis.series(retrofit),
-            lookupRunner = OkHttpSonarrSeriesLookupRunner(client, baseUrl),
+            seriesApi = seriesApi,
+            lookupRunner = RetrofitSonarrSeriesLookupRunner(seriesApi),
             qualityProfiles = { qualityProfileApi.list() },
             languageProfiles = { languageProfileApi.list() },
             rootFolders = { rootFolderApi.list() },
@@ -126,46 +125,29 @@ class SonarrAddApis(
 }
 
 /**
- * Series search against Sonarr's metadata proxy. Implemented as a raw GET,
- * not a Retrofit interface, because the committed `:arr-api-sonarr` module
- * ships no `SeriesLookupApi`; the response is a plain `List<SeriesResource>`,
- * so decoding it here keeps the same wire path, auth, and prefix handling as
- * every other call without touching files this task does not own.
+ * Series search against Sonarr's metadata proxy.
+ *
+ * The lookup endpoint is part of the shared [SeriesApi]. Keeping the request
+ * in Retrofit makes it use the same URL prefix, headers, converter, and error
+ * handling as the rest of the Sonarr connection.
  */
 fun interface SonarrSeriesLookupRunner {
     suspend fun lookup(term: String): ArrResult<List<SeriesResource>>
 }
 
-/** [SonarrSeriesLookupRunner] over the shared authenticated OkHttp client. */
-class OkHttpSonarrSeriesLookupRunner(
-    private val client: OkHttpClient,
-    private val baseUrl: String,
+/** [SonarrSeriesLookupRunner] over the shared Retrofit API. */
+class RetrofitSonarrSeriesLookupRunner(
+    private val api: SeriesApi,
 ) : SonarrSeriesLookupRunner {
 
     override suspend fun lookup(term: String): ArrResult<List<SeriesResource>> =
         withContext(Dispatchers.IO) {
-            val url = baseUrl.trimEnd('/')
-                .toHttpUrlOrNull()
-                ?.newBuilder()
-                ?.addPathSegments("api/v3/series/lookup")
-                ?.addQueryParameter("term", term)
-                ?.build()
-                ?: return@withContext ArrResult.err(
-                    ArrError.Parse(IllegalArgumentException("Unusable base URL: $baseUrl")),
-                )
-            val request = Request.Builder().url(url).get().build()
             try {
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        return@withContext ArrResult.err(response.arrError())
-                    }
-                    val body = response.body.string()
-                    ArrResult.ok(
-                        ArrJson.decodeFromString(LIST_OF_SERIES, body),
-                    )
-                }
-            } catch (e: IOException) {
-                ArrResult.err(ArrError.Network(e))
+                ArrResult.ok(api.lookup(term))
+            } catch (e: HttpException) {
+                ArrResult.err(e.toLookupError())
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: SerializationException) {
                 ArrResult.err(ArrError.Parse(e))
             } catch (t: Throwable) {
@@ -173,7 +155,12 @@ class OkHttpSonarrSeriesLookupRunner(
             }
         }
 
-    private companion object {
-        private val LIST_OF_SERIES = ListSerializer(SeriesResource.serializer())
-    }
+    private fun HttpException.toLookupError(): ArrError =
+        when (code()) {
+            401, 403 -> ArrError.Auth(code())
+            else -> ArrError.Http(
+                code = code(),
+                bodySnippet = response()?.errorBody()?.string()?.trim()?.take(2048),
+            )
+        }
 }
