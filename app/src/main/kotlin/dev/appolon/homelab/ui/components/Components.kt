@@ -1,16 +1,13 @@
 package dev.appolon.homelab.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,8 +19,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +26,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,14 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.appolon.homelab.HomelabApp
@@ -58,36 +54,14 @@ import dev.appolon.homelab.data.MessageInfo
 import dev.appolon.homelab.data.ServiceItem
 
 @Composable
-fun GroupHeader(name: String, count: Int? = null) {
-    Surface(
-        color = MaterialTheme.colorScheme.background,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 4.dp, height = 18.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = name.uppercase(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            count?.let {
-                Text(
-                    text = it.toString(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+fun GroupHeader(name: String) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = name.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        )
     }
 }
 
@@ -97,64 +71,40 @@ fun ServiceRow(
     favorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.38f)),
-        modifier = modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 92.dp)
             .then(
                 if (item.url.isNotBlank()) Modifier.clickable(onClick = onClick) else Modifier,
-            ),
+            )
+            .padding(start = 16.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-        ) {
-            ServiceLogo(item)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        ServiceLogo(item)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(item.name, style = MaterialTheme.typography.bodyLarge)
+            item.subtitle?.let {
                 Text(
-                    item.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                item.subtitle?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                item.tag?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
-            if (onToggleFavorite != null && item.url.isNotBlank()) {
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.semantics { selected = favorite },
-                ) {
-                    Icon(
-                        painter = if (favorite) rememberVectorPainter(Icons.Filled.Star)
+        }
+        if (onToggleFavorite != null && item.url.isNotBlank()) {
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.semantics { selected = favorite },
+            ) {
+                Icon(
+                    painter = if (favorite) rememberVectorPainter(Icons.Filled.Star)
                         else painterResource(dev.appolon.homelab.R.drawable.ic_star_outline),
-                        contentDescription = if (favorite) "Unpin ${item.name}" else "Pin ${item.name}",
-                        tint = if (favorite) MaterialTheme.colorScheme.primary
+                    contentDescription = if (favorite) "Unpin ${item.name}" else "Pin ${item.name}",
+                    tint = if (favorite) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                )
             }
         }
     }
@@ -164,14 +114,20 @@ fun ServiceRow(
 private fun ServiceLogo(item: ServiceItem) {
     val url = IconUrlResolver.resolve(item.logo)
     val monogram = remember(item.name) { item.name.take(1).uppercase() }
+    // No background behind loaded logos: dashboard icons carry their own
+    // shapes and look best floating; only the monogram fallback gets a tile.
     val modifier = Modifier
-        .size(44.dp)
-        .clip(RoundedCornerShape(12.dp))
+        .size(40.dp)
+        .clip(RoundedCornerShape(10.dp))
 
     if (url == null) {
         Monogram(monogram, modifier)
         return
     }
+    // Plain AsyncImage (no SubcomposeAsyncImage: its per-row subcomposition
+    // janks lazy scrolling). Service logos are transparent SVGs, so the
+    // monogram cannot simply sit underneath — it must leave composition once
+    // the logo arrives, or the letter/tile shines through the logo.
     var imageState by remember(url) {
         mutableStateOf<coil3.compose.AsyncImagePainter.State?>(null)
     }
@@ -206,30 +162,21 @@ private fun Monogram(letter: String, modifier: Modifier = Modifier) {
 @Composable
 fun MessageBanner(info: MessageInfo) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 info.title?.let {
@@ -249,115 +196,28 @@ fun MessageBanner(info: MessageInfo) {
 
 @Composable
 fun OfflineIndicator() {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = "Offline. Showing the last saved config.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        )
-    }
+    Text(
+        text = "Offline — showing the last saved config",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
 fun NoResults(query: String) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-    ) {
-        Text(
-            text = "No services match \"$query\"",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-        )
-    }
-}
-
-@Composable
-fun DashboardOverview(
-    totalServices: Int,
-    favoriteCount: Int,
-    offline: Boolean,
-) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.34f)),
+    Text(
+        text = "No services match \"$query\"",
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.padding(18.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = "Your homelab",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                    Text(
-                        text = if (offline) "Last known state" else "Everything in one place",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (offline) MaterialTheme.colorScheme.errorContainer
-                    else MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = if (offline) "OFFLINE" else "READY",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (offline) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OverviewMetric(value = totalServices.toString(), label = "services", modifier = Modifier.weight(1f))
-                OverviewMetric(value = favoriteCount.toString(), label = "pinned", modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverviewMetric(value: String, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier,
-    ) {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Text(value, style = MaterialTheme.typography.titleMedium)
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 2.dp),
-            )
-        }
-    }
+            .padding(32.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -405,27 +265,19 @@ fun ErrorState(onRetry: () -> Unit) {
             .padding(32.dp),
     ) {
         Spacer(Modifier.weight(1f))
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Refresh,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(16.dp)
-                    .size(32.dp),
-            )
-        }
-        Spacer(Modifier.size(16.dp))
+        Icon(
+            imageVector = Icons.Filled.Refresh,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(40.dp),
+        )
+        Spacer(Modifier.size(12.dp))
         Text("Couldn't load the config", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.size(4.dp))
         Text(
             "Check your connection and try again.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
         )
         Spacer(Modifier.size(20.dp))
         Button(onClick = onRetry) { Text("Retry") }

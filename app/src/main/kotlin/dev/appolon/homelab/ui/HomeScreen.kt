@@ -2,8 +2,6 @@ package dev.appolon.homelab.ui
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -84,7 +82,6 @@ import dev.appolon.homelab.data.WebTarget
 import dev.appolon.homelab.data.Search
 import dev.appolon.homelab.ui.components.AccountAvatar
 import dev.appolon.homelab.ui.components.AccountAvatarTinted
-import dev.appolon.homelab.ui.components.DashboardOverview
 import dev.appolon.homelab.ui.components.ErrorState
 import dev.appolon.homelab.ui.components.GroupHeader
 import dev.appolon.homelab.ui.components.LoadingState
@@ -513,30 +510,17 @@ internal fun HomeTopBar(
         defaultBarColors
     }
 
-    val title = state.config?.title?.takeIf { it.isNotBlank() }
-        ?: stringResource(dev.appolon.homelab.R.string.app_name)
-    val subtitle = state.config?.subtitle?.takeIf { it.isNotBlank() }
+    val title = stringResource(dev.appolon.homelab.R.string.app_name)
     BoxWithConstraints(modifier) {
         val insets = homeTopBarInsets(maxWidth, title)
         TopAppBar(
             title = {
-                Column(verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    subtitle?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = barColors.titleContentColor.copy(alpha = 0.72f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             },
             actions = {
                 IconButton(onClick = onSearch) {
@@ -641,64 +625,36 @@ internal fun ServiceList(
             if (state.query.isEmpty() && state.offline) {
                 item(key = "offline") { OfflineIndicator() }
             }
-            if (state.query.isEmpty()) {
-                item(key = "overview") {
-                    DashboardOverview(
-                        totalServices = config.services.sumOf { it.items.size },
-                        favoriteCount = favorites.size,
-                        offline = state.offline,
-                    )
-                }
-            }
-
-            fun addServiceGrid(
-                keyPrefix: String,
-                services: List<ServiceItem>,
-                favorite: (ServiceItem) -> Boolean,
-            ) {
-                services.chunked(2).forEachIndexed { rowIndex, rowItems ->
-                    item(key = "$keyPrefix::row::$rowIndex", contentType = "service_row") {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 5.dp),
-                        ) {
-                            rowItems.forEach { item ->
-                                ServiceRow(
-                                    item = item,
-                                    favorite = favorite(item),
-                                    onToggleFavorite = { onToggleFavorite(item) },
-                                    onClick = { onServiceClick(item.url, item.name) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
             if (favorites.isNotEmpty()) {
                 stickyHeader(key = "favorites_header", contentType = "group_header") {
-                    GroupHeader("Favorites", favorites.size)
+                    GroupHeader("Favorites")
                 }
-                addServiceGrid(
-                    keyPrefix = "favorites",
-                    services = favorites,
-                    favorite = { true },
-                )
+                items(favorites, key = { "favorite::${Favorites.id(it)}" }, contentType = { "service" }) { item ->
+                    ServiceRow(
+                        item = item,
+                        favorite = true,
+                        onToggleFavorite = { onToggleFavorite(item) },
+                        onClick = { onServiceClick(item.url, item.name) },
+                    )
+                }
             }
             sections.forEach { (group, items) ->
                 stickyHeader(
                     key = "header_${group.name}",
                     contentType = "group_header",
-                ) { GroupHeader(group.name, items.size) }
-                addServiceGrid(
-                    keyPrefix = group.name,
-                    services = items,
-                    favorite = { Favorites.id(it) in state.favorites },
-                )
+                ) { GroupHeader(group.name) }
+                items(
+                    items,
+                    key = { "${group.name}::${it.name}" },
+                    contentType = { "service" },
+                ) { item ->
+                    ServiceRow(
+                        item = item,
+                        favorite = Favorites.id(item) in state.favorites,
+                        onToggleFavorite = { onToggleFavorite(item) },
+                        onClick = { onServiceClick(item.url, item.name) },
+                    )
+                }
             }
             if (sections.isEmpty() && state.query.isNotBlank()) {
                 item(key = "no_results") { NoResults(state.query) }
