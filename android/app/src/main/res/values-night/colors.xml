@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="shell_background">#121214</color>
+    <color name="shell_bar">#1E1F23</color>
+    <color name="shell_text">#E5E5E9</color>
+    <color name="shell_text_dim">#A6A8B0</color>
+    <color name="shell_accent">#B5BFFF</color>
+    <color name="shell_track">#3A3C45</color>
+</resources>

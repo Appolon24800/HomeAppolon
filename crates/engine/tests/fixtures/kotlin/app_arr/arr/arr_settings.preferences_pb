@@ -1,0 +1,17 @@
+
+"
+arr_global_v1_schema_version
+î
+arr_server_v1_s1Ù*Ö{"id":"s1","type":"RADARR","name":"My Radarr","baseUrl":"https://home.test/radarr/","apiKeyEncrypted":"v1:lbSJo2PbcPaoYBzPJy8PFP8bA8c+72GpYFQ8tmmKTFGW9OHxja4tHGrjSkApyF6w","order":2,"createdAtMillis":1700000000002}
+¤
+arr_server_v1_b 2/Ã©%Š*‡{"id":"b 2/Ã©%","type":"SONARR","name":"My Sonarr","baseUrl":"http://10.0.0.5:8989/","apiKeyEncrypted":"v1:u/sWAPIZsxbb24MLZxuNBrwbnnw+kL4HAjI9jB4HL1KjmK/kZDUhIfa26OEh7xOL9dSQNZs=","basicAuthUser":"me","basicAuthPasswordEncrypted":"v1:ZVwHB7IpnPpKgA8y8N/qCFCMvq3xxKuWgZuvF8keI2w9lyAlii0=","proxy":{"type":"SOCKS5","host":"proxy.test","port":1080,"username":"pu","password":"v1:3EiCcN19LJH6bnDtWkqZDlbgi6allMA1RnBgP54G9vzzVD8fhik=","useOrbot":false},"trust":{"type":"dev.appolon.homelab.arr.net.TrustSpec.Pinned","sha256FingerprintHex":"AB:CD:000000000000000000000000000000000000000000000000000000000000"},"order":1,"createdAtMillis":1700000000001}
+é
+arr_server_v1_s3Ô*Ñ{"id":"s3","type":"LIDARR","name":"My Lidarr","baseUrl":"http://10.0.0.5:8686/","apiKeyEncrypted":"v1:WxzB8xc6gHeNHTqTJHrIht5EnXX4pAnWXtPOY32uJAm1rtiRn5RBqAKh/x+Hh9cZ","proxy":{"type":"NONE","host":"","port":0,"useOrbot":false},"trust":{"type":"dev.appolon.homelab.arr.net.TrustSpec.AcceptAny"},"order":3,"createdAtMillis":1700000000003}
+é
+arr_server_v1_s4Ô*Ñ{"id":"s4","type":"PROWLARR","name":"My Prowlarr","baseUrl":"http://10.0.0.5:9696/","apiKeyEncrypted":"v1:vjkuGa9RjpdXXSGEl/fTASMp2k3ijvp6KRbKVt2mtkIzgRz7OwBPvHLHz0dc2rZD","proxy":{"type":"NONE","host":"","port":0,"useOrbot":true},"trust":{"type":"dev.appolon.homelab.arr.net.TrustSpec.System"},"order":4,"createdAtMillis":1700000000004}
+ê
+arr_server_v1_s5Õ*Ò{"id":"s5","type":"BAZARR","name":"My Bazarr","baseUrl":"http://10.0.0.5:6767/","apiKeyEncrypted":"v1:CKIOMyCZGNpfc5K+DKl+K+Mx4k7gczEYlzdBZoaJ8loii2Cl4tQAoTpo+RJX/Nrj","order":5,"createdAtMillis":1700000000005}
+g
+arr_global_v1_notifications_s1E*C{"grab":false,"import":true,"fail":true,"health":true,"disk":false}
+¹
+arr_global_v1_default_proxy™*–{"type":"HTTP","host":"global.test","port":3128,"username":"gu","password":"v1:DTYdcGU0THmM2iJaQoA3H3YwdF8Ng7qQk5K1I3/yTUagMgPe0BDF","useOrbot":false}

@@ -1,5 +1,0 @@
-{
-  "routes": [
-    { "path": "/api/v1/system/status", "methods": ["GET"] }
-  ]
-}

@@ -1,6 +1,0 @@
-{
-  "id": 1,
-  "host": "media-server",
-  "remotePath": "/tv",
-  "localPath": "/data/tv"
-}

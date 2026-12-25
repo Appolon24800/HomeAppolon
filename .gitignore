@@ -15,3 +15,12 @@ keystore/
 # arr live-test credentials (never commit)
 local.arr-test.properties*
 docs/arr-api/fixtures/
+
+# Rust
+/target/
+
+# Release files, made by CI
+/dist/
+
+# Python
+__pycache__/

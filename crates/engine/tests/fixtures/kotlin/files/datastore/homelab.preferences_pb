@@ -1,0 +1,14 @@
+
+w
+config_yamlh*ftitle: Old
+services:
+  - name: G
+    items:
+      - { name: Radarr, url: 'https://home.test/radarr' }
+
+
+theme_source*system
+G
+favorite_services220
+https://home.test/radarr
+https://home.test/é

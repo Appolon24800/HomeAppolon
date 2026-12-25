@@ -14,32 +14,57 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
 jobs:
-  verify:
+  rust:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+      # GPUI's desktop half, which the tests and the preview run on.
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig-dev libfreetype-dev libwayland-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: '16111833'
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
-          log-accepted-android-sdk-licenses: false
+      - name: Install the Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
         with:
-          cache-read-only: false
-          cache-cleanup: never
+          shared-key: desktop
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - name: Run unit tests, lint, and debug builds
-        run: bash scripts/check_android.sh
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up the Android build
+        uses: ./.github/actions/android
+
+      - name: Lint the Rust code for Android
+        run: python3 scripts/android.py check --target aarch64-linux-android
+
+      - name: Lint the Kotlin shell
+        working-directory: android
+        run: ./gradlew :app:lintDebug --console=plain

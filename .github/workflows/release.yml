@@ -21,7 +21,7 @@ jobs:
   release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
       packages: write
@@ -29,31 +29,14 @@ jobs:
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      CERTIFICATE_SHA256: 3c3ab82abbf2c02a01f13356da94d86b5a980b1bda5f5b15947febf5abe413b2
+      CARGO_INCREMENTAL: '0'
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          cmdline-tools-version: '16111833'
-          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
-          log-accepted-android-sdk-licenses: false
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          # Main saves the Gradle build cache that later runs restore, so
-          # unchanged modules compile and lint from cache. Post-build cache
-          # cleanup would discard what the next run needs.
-          cache-read-only: false
-          cache-cleanup: never
+      - name: Set up the Android build
+        uses: ./.github/actions/android
 
       - name: Restore signing key
         env:
@@ -78,15 +61,21 @@ jobs:
 
       - name: Build signed APK
         run: >-
-          ./gradlew assembleRelease --no-daemon --stacktrace
-          -PappVersionCode="$VERSION_CODE"
-          -PappVersionName="$VERSION_NAME"
+          python3 scripts/android.py build --release --target aarch64-linux-android
+          --version-code "$VERSION_CODE"
+          --version-name "$VERSION_NAME"
 
       - name: Prepare release files
         run: |
+          set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/HomeAppolon-${VERSION_NAME}.apk"
-          cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-${VERSION_NAME}.txt"
+          apk="dist/HomeAppolon-${VERSION_NAME}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          # Android refuses an update signed with another key, so stop here instead.
+          "$tools/apksigner" verify --print-certs "$apk" | grep -qi "$CERTIFICATE_SHA256"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          (cd android/app/build/symbols/release && zip -qr "$GITHUB_WORKSPACE/dist/native-symbols-${VERSION_NAME}.zip" .)
           cd dist
           sha256sum "HomeAppolon-${VERSION_NAME}.apk" > SHA256SUMS.txt
 

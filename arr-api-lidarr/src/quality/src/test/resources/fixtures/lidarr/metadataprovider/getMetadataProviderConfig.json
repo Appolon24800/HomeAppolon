@@ -1,7 +1,0 @@
-{
-  "id": 1,
-  "metadataSource": "Lidarr",
-  "writeAudioTags": "sync",
-  "scrubAudioTags": true,
-  "embedCoverArt": false
-}

@@ -1,0 +1,37 @@
+name: Set up the Android build
+description: Java, the SDK and NDK, Rust with the Android targets, and the caches of all three.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    - name: Set up the Android SDK
+      uses: android-actions/setup-android@v3
+      with:
+        cmdline-tools-version: '16111833'
+        packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358'
+        log-accepted-android-sdk-licenses: false
+
+    - name: Name the NDK
+      shell: bash
+      run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+    - name: Install the Rust toolchain
+      shell: bash
+      run: rustup show active-toolchain || rustup toolchain install
+
+    - name: Cache Rust
+      uses: Swatinem/rust-cache@v2
+      with:
+        shared-key: android
+        save-if: ${{ github.ref == 'refs/heads/main' }}
+
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-cleanup: never

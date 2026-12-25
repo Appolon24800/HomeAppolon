@@ -1,0 +1,30 @@
+[package]
+name = "android_host"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+futures.workspace = true
+model.workspace = true
+rqrr = "0.11"
+serde_json.workspace = true
+
+[dev-dependencies]
+qrcode = { version = "0.14", default-features = false }
+
+# Behind the target, so a desktop build compiles only what its tests cover.
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+log.workspace = true
+gpui.workspace = true
+gpui-mobile = { workspace = true, features = ["a11y"] }
+jni = "0.22"
+memmap2 = "0.9"
+# API 29 is the app's minimum, so its font matcher is on every supported phone.
+ndk = { version = "0.9", features = ["api-level-29"] }
+ndk-context = "0.1"
+ttf-parser = "0.25"
+
+[lints]
+workspace = true

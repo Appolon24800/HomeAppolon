@@ -1,4 +1,0 @@
-{
-  "api/v1/system/status": ["GET"],
-  "api/v1/indexer": ["GET", "POST"]
-}

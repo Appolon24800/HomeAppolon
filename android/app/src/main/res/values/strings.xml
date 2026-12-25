@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LaPlateforme</string>
+    <string name="retry">Retry</string>
+    <string name="cancel">Cancel</string>
+    <string name="allow">Allow</string>
+    <string name="deny">Deny</string>
+    <string name="no_app">No app can open this</string>
+    <string name="share_label">Add to a server</string>
+    <string name="failure_native">The app could not start. Install it again.</string>
+
+    <string name="unlock">Unlock</string>
+    <string name="unlock_reason">Unlock LaPlateforme</string>
+
+    <string name="scan_hint">Point the camera at a QR code</string>
+    <string name="scan_denied">Allow the camera in Android\'s settings to scan</string>
+    <string name="scan_failed">The camera is not available</string>
+
+    <string name="web_close">Close</string>
+    <string name="web_reload">Reload</string>
+    <string name="web_open">Open in browser</string>
+    <string name="web_failed">Couldn\'t load the page</string>
+    <string name="web_wants_camera">%1$s wants to use the camera</string>
+    <string name="web_wants_microphone">%1$s wants to use the microphone</string>
+    <string name="web_wants_both">%1$s wants to use the camera and the microphone</string>
+    <string name="download_started">Downloading %1$s</string>
+    <string name="download_done">%1$s is in Downloads</string>
+    <string name="download_failed">The download failed</string>
+    <string name="tls_title">Connection not secure</string>
+    <string name="tls_untrusted">The certificate of %1$s is not trusted.</string>
+    <string name="tls_expired">The certificate of %1$s has expired.</string>
+    <string name="tls_not_yet">The certificate of %1$s is not valid yet.</string>
+    <string name="tls_mismatch">The certificate of %1$s is for another address.</string>
+    <string name="tls_continue">Continue</string>
+
+    <string name="channel_grab">Grabs</string>
+    <string name="channel_grab_about">New downloads grabbed from indexers</string>
+    <string name="channel_import">Imports</string>
+    <string name="channel_import_about">Media imported into the library</string>
+    <string name="channel_fail">Failures</string>
+    <string name="channel_fail_about">Failed downloads and processing errors</string>
+    <string name="channel_health">Health</string>
+    <string name="channel_health_about">Server health warnings</string>
+    <string name="channel_disk">Disk space</string>
+    <string name="channel_disk_about">Low disk space warnings</string>
+    <string name="notice_queue">Open queue</string>
+    <string name="notice_mute">Mute</string>
+
+    <string name="widget_label">Downloads and releases</string>
+    <string name="widget_downloads">Downloads</string>
+    <string name="widget_upcoming">Upcoming</string>
+    <string name="widget_empty">Nothing coming up</string>
+    <string name="widget_unset">Open the app to set this up</string>
+
+    <string name="widget_preview_movie">A movie</string>
+    <string name="widget_preview_episode">A new episode</string>
+
+    <string name="tile_label">Downloads</string>
+    <string name="tile_idle">None active</string>
+    <plurals name="tile_active">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="tile_problems">
+        <item quantity="one">%1$d problem</item>
+        <item quantity="other">%1$d problems</item>
+    </plurals>
+</resources>

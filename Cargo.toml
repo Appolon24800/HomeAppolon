@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+model = { path = "crates/model" }
+api = { path = "crates/api" }
+engine = { path = "crates/engine" }
+ui = { path = "crates/ui" }
+android_host = { path = "crates/android_host" }
+
+futures = "0.3"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# The engine Sonora ships with. All gpui pins must name the same commit.
+gpui = { git = "https://github.com/Appolon24800/gpui", rev = "fc0167a2b9b80a3515ec1726161671e22e978f55" }
+gpui_platform = { git = "https://github.com/Appolon24800/gpui", rev = "fc0167a2b9b80a3515ec1726161671e22e978f55", features = ["font-kit", "wayland", "x11"] }
+gpui-mobile = { git = "https://github.com/Appolon24800/gpui-mobile", rev = "f8dba45357a592011f1de1218efd6e73057209fe", default-features = false }
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2

@@ -1,8 +1,0 @@
-{
-  "id": 1,
-  "consoleLogLevel": "info",
-  "logSql": false,
-  "logIndexerResponse": false,
-  "logRotate": 10,
-  "filterSentryEvents": true
-}
