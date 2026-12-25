@@ -7,7 +7,8 @@ use std::time::Duration;
 use futures::channel::mpsc;
 use jni::errors::Error as JniError;
 use model::{
-    AppType, BoxFuture, Channel, Error, Glance, Haptic, KeyAlias, Notice, Platform, Result, WebPage,
+    AppType, BoxFuture, Channel, Error, Glance, Haptic, KeyAlias, Notice, PasskeyAnswer,
+    PasskeyRequest, Platform, Result, WebPage,
 };
 
 use crate::answers::{ask, ask_until_dropped};
@@ -216,6 +217,29 @@ impl Platform for Android {
             Host::authenticate(env, token, &reason)
         });
         Box::pin(async move { passed.await.is_some() })
+    }
+
+    fn passkey(&self, request: PasskeyRequest) -> BoxFuture<PasskeyAnswer> {
+        let answer = ask_until_dropped(
+            "asking for a passkey",
+            |env, token| {
+                let origin = env.new_string(&request.origin)?;
+                let options = env.new_string(&request.options)?;
+                let hash = env.byte_array_from_slice(&request.client_data_hash)?;
+                Host::passkey(env, token, &origin, &options, &hash)
+            },
+            |env, token| Host::stop_passkey(env, token),
+        );
+        Box::pin(async move {
+            match answer.await.as_deref() {
+                Some("cancelled") => PasskeyAnswer::Cancelled,
+                Some(answer) => match answer.strip_prefix("signed\n") {
+                    Some(json) => PasskeyAnswer::Signed(json.to_owned()),
+                    None => PasskeyAnswer::Unavailable,
+                },
+                None => PasskeyAnswer::Unavailable,
+            }
+        })
     }
 
     fn scan_qr(&self) -> BoxFuture<Option<String>> {

@@ -15,6 +15,7 @@ only crate that uses JNI. The shell shows what Android demands classes for, and 
 | `Glance.kt`, `HomeWidget.kt`, `DownloadsTile.kt` | `glance.rs` | Widget, tile and launcher shortcuts, from `files/glance.json` |
 | `Notices.kt` | `platform.rs` | Notifications, their channels and buttons |
 | `Prompts.kt`, `ScanActivity.kt` | `answers.rs`, `qr.rs` | What waits for the user: permission, file, code, screen lock |
+| `Passkeys.kt` | `platform.rs` | The sheet of the passkey app, for the sign-in to Pocket ID |
 | `Lock.kt` | `process.rs` | The app lock, over every screen and the task switcher |
 | `Secrets.kt` | `platform.rs` | The two Keystore keys of the Kotlin app |
 

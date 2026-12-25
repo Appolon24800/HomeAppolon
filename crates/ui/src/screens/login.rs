@@ -7,7 +7,7 @@ use gpui::{
     App, Context, Entity, ObjectFit, RenderImage, Role, ScrollHandle, Subscription, Task, Window,
     div, img, px,
 };
-use model::{DeviceLogin, Event, WebPage};
+use model::{DeviceLogin, Error, Event, WebPage};
 
 use super::home::{account_label, avatar};
 use crate::hub::EventHub;
@@ -226,7 +226,7 @@ impl Login {
         }
     }
 
-    /// Starts a sign-in that is approved in the browser, for a passkey, or on another device.
+    /// Starts a sign-in that is approved in the browser or on another device.
     fn approve_elsewhere(&mut self, browser: bool, cx: &mut Context<Self>) {
         let services = cx.global::<Services>().clone();
         self.asking = true;
@@ -262,6 +262,28 @@ impl Login {
                 cx.notify();
                 match done {
                     Ok(_) => shell::pop(cx),
+                    Err(error) => shell::toast(error.to_string(), cx),
+                }
+            })
+            .ok();
+        }));
+        cx.notify();
+    }
+
+    /// Asks the passkey app of this device, and takes the browser when none can answer.
+    pub(crate) fn use_passkey(&mut self, cx: &mut Context<Self>) {
+        let client = cx.global::<Services>().client.clone();
+        self.asking = true;
+        self.on_web = false;
+        self.waiting = Some(cx.spawn(async move |this, cx| {
+            let done = client.login_with_passkey().await;
+            this.update(cx, |this, cx| {
+                this.asking = false;
+                cx.notify();
+                match done {
+                    Ok(Some(_)) => shell::pop(cx),
+                    Ok(None) => this.approve_elsewhere(true, cx),
+                    Err(Error::Cancelled) => {}
                     Err(error) => shell::toast(error.to_string(), cx),
                 }
             })
@@ -498,7 +520,7 @@ impl Render for Login {
                     .icon(Icon::Fingerprint)
                     .wide()
                     .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.approve_elsewhere(true, cx)))
+                    .on_click(cx.listener(|this, _, _, cx| this.use_passkey(cx)))
                     .into_any_element(),
             ),
             Some(

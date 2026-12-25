@@ -252,6 +252,14 @@ internal object Host {
         }
     }
 
+    /** `request` is the server's JSON, and `hash` that of the client data Rust made for `origin`. */
+    @JvmStatic
+    fun passkey(token: Long, origin: String, request: String, hash: ByteArray) =
+        ask("asking for a passkey", token) { Passkeys.get(activity, token, origin, request, hash) }
+
+    @JvmStatic
+    fun stopPasskey(token: Long) = onMain("stopping a passkey request") { Passkeys.stop(token) }
+
     @JvmStatic
     fun scanQr(token: Long) = ask("opening the camera", token) { Prompts.scan(token) }
 

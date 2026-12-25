@@ -325,6 +325,10 @@ impl Backend for Engine {
         self.run(self.core.clone().login_with_device())
     }
 
+    fn login_with_passkey(&self) -> BoxFuture<Result<Option<Account>>> {
+        self.run(self.core.clone().login_with_passkey())
+    }
+
     fn login_from_web(&self) -> BoxFuture<Result<Account>> {
         self.finish(self.core.clone().login_from_web())
     }

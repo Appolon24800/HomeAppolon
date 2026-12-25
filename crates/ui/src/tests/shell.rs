@@ -479,3 +479,27 @@ fn the_whole_app_has_the_colors_of_the_dashboard(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|cx| cx.scheme().primary), homer);
     finish(&demo, cx);
 }
+
+#[gpui::test]
+fn a_passkey_signs_in_and_the_browser_helps_out(cx: &mut TestAppContext) {
+    for passkey in [true, false] {
+        let options = Options {
+            passkey,
+            ..Options::default()
+        };
+        let demo = start(options, cx);
+        open(Route::Login, cx);
+        cx.update(|cx| {
+            let page = shell::top::<crate::screens::login::Login>(cx);
+            page.map(|page| page.update(cx, |page, cx| page.use_passkey(cx)))
+        });
+        cx.run_until_parked();
+        // Without a passkey app the page stays and waits for the browser.
+        let expected = match passkey {
+            true => vec![Route::Home],
+            false => vec![Route::Home, Route::Login],
+        };
+        assert_eq!(routes(cx), expected);
+        finish(&demo, cx);
+    }
+}

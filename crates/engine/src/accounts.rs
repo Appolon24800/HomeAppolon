@@ -1,4 +1,4 @@
-//! Pocket ID: signing in with a code from an email, by approving a request elsewhere, or in the
+//! Pocket ID: signing in with a passkey, with a code from an email, by approving a request elsewhere, or in the
 //! web view, and changing between identities.
 
 use std::sync::{Arc, Mutex};
@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use http::{HeaderMap, HeaderValue, Method, header};
-use model::{Account, BoxFuture, DeviceLogin, Error, Event, KeyAlias, Result};
+use model::{
+    Account, BoxFuture, DeviceLogin, Error, Event, KeyAlias, PasskeyAnswer, PasskeyRequest, Result,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use url::Url;
@@ -14,7 +16,7 @@ use url::Url;
 use crate::core::{Core, blocking};
 use crate::lock;
 use crate::net::{Failure, Reply, Request};
-use crate::secrets::{base64_decode, base64_encode};
+use crate::secrets::{base64_decode, base64_encode, base64_url, sha256};
 
 #[derive(Default)]
 pub struct Accounts {
@@ -287,6 +289,58 @@ impl Core {
         let account = self.accept(&reply).await?;
         *lock(&self.accounts.code_cookie) = None;
         Ok(account)
+    }
+
+    pub async fn login_with_passkey(self: Arc<Self>) -> Result<Option<Account>> {
+        let unexpected = |detail: &str| Error::Unexpected {
+            detail: detail.to_owned(),
+        };
+        let site = self.account_url()?;
+        let path = ["webauthn", "login", "start"];
+        let reply = self.ask_pocket(Method::GET, &path, &[], None).await?;
+        if !reply.status.is_success() {
+            return Err(words(&reply));
+        }
+        let session: Vec<String> = new_cookies(&reply)
+            .into_iter()
+            .filter(|pair| is_cookie(pair, "session"))
+            .collect();
+        let options: Value = serde_json::from_slice(&reply.body)
+            .map_err(|_| unexpected("an unknown answer to the sign-in"))?;
+        let options = options.get("publicKey").unwrap_or(&options);
+        let text = |name: &str| options.get(name).and_then(Value::as_str);
+        let challenge = text("challenge").ok_or_else(|| unexpected("no challenge"))?;
+        // The passkey app trusts this app to name the site, so the check of a browser is due here.
+        let host = site.host_str().unwrap_or_default();
+        if !text("rpId").is_some_and(|id| belongs(host, id)) {
+            return Err(unexpected("a sign-in for another site"));
+        }
+        let origin = site.origin().ascii_serialization();
+        let client_data = client_data(challenge, &origin);
+        let answer = self.platform.passkey(PasskeyRequest {
+            origin,
+            options: options.to_string(),
+            client_data_hash: sha256(client_data.as_bytes()),
+        });
+        let mut signed: Value = match answer.await {
+            PasskeyAnswer::Signed(json) => {
+                serde_json::from_str(&json).map_err(|_| unexpected("an unknown passkey"))?
+            }
+            PasskeyAnswer::Cancelled => return Err(Error::Cancelled),
+            PasskeyAnswer::Unavailable => return Ok(None),
+        };
+        match signed.get_mut("response").and_then(Value::as_object_mut) {
+            Some(response) => {
+                let made = json!(base64_url(client_data.as_bytes()));
+                response.insert("clientDataJSON".into(), made)
+            }
+            None => return Err(unexpected("an unknown passkey")),
+        };
+        let path = ["webauthn", "login", "finish"];
+        let reply = self
+            .ask_pocket(Method::POST, &path, &session, Some(signed))
+            .await?;
+        self.accept(&reply).await.map(Some)
     }
 
     #[allow(clippy::type_complexity)]
@@ -565,6 +619,24 @@ impl Core {
     }
 }
 
+/// Whether a site may ask for the passkeys of `id`: its own host, or a domain above it.
+fn belongs(host: &str, id: &str) -> bool {
+    let above = || {
+        host.strip_suffix(id)
+            .is_some_and(|rest| rest.ends_with('.'))
+    };
+    host == id || (id.contains('.') && above())
+}
+
+/// The client data in the exact form of the WebAuthn specification.
+fn client_data(challenge: &str, origin: &str) -> String {
+    format!(
+        "{{\"type\":\"webauthn.get\",\"challenge\":{},\"origin\":{},\"crossOrigin\":false}}",
+        json!(challenge),
+        json!(origin)
+    )
+}
+
 fn user_of(reply: &Reply) -> Result<User> {
     serde_json::from_slice(&reply.body).map_err(|_| Error::Unexpected {
         detail: "an unknown answer from Pocket ID".into(),
@@ -574,6 +646,22 @@ fn user_of(reply: &Reply) -> Result<User> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn passkeys_belong_to_their_domain() {
+        for (host, id) in [("auth.x.dev", "auth.x.dev"), ("auth.x.dev", "x.dev")] {
+            assert!(super::belongs(host, id), "{host} {id}");
+        }
+        for (host, id) in [
+            ("auth.x.dev", "dev"),
+            ("auth.x.dev", "h.x.dev"),
+            ("x.dev", "auth.x.dev"),
+            ("evilx.dev", "x.dev"),
+            ("x.dev", ""),
+        ] {
+            assert!(!super::belongs(host, id), "{host} {id}");
+        }
+    }
 
     #[test]
     fn only_session_cookies_are_kept() {

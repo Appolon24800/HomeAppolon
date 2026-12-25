@@ -32,6 +32,8 @@ pub struct Options {
     pub items: usize,
     pub no_servers: bool,
     pub signed_out: bool,
+    /// Whether the phone has a passkey app that answers.
+    pub passkey: bool,
     pub theme: ThemeSource,
     pub system_colors: bool,
     pub font_scale: f32,
@@ -52,6 +54,7 @@ impl Default for Options {
             items: 60,
             no_servers: false,
             signed_out: false,
+            passkey: false,
             theme: ThemeSource::Homer,
             system_colors: true,
             font_scale: 1.,
@@ -786,6 +789,17 @@ impl Backend for Demo {
                 (_, Some(account)) => Ok(account.clone()),
                 _ => Err(Error::Unauthorized),
             }
+        })
+    }
+
+    fn login_with_passkey(&self) -> BoxFuture<Result<Option<Account>>> {
+        self.later(|state| {
+            reachable(&state.options)?;
+            Ok(state
+                .options
+                .passkey
+                .then(|| state.accounts.first().cloned())
+                .flatten())
         })
     }
 

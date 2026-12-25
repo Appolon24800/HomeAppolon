@@ -63,6 +63,11 @@ pub trait Platform: Send + Sync + 'static {
     fn haptic(&self, kind: Haptic);
     /// Asks for the fingerprint, face or screen lock. True when the device has none set up.
     fn authenticate(&self, reason: &str) -> BoxFuture<bool>;
+    /// Asks the user's passkey app to sign in to a site. Dropping the future takes the request back.
+    fn passkey(&self, request: PasskeyRequest) -> BoxFuture<PasskeyAnswer> {
+        let _ = request;
+        Box::pin(async { PasskeyAnswer::Unavailable })
+    }
     /// Reads one QR code with the camera. `None` when the user backs out.
     fn scan_qr(&self) -> BoxFuture<Option<String>>;
     /// Lets the user pick a file, copied into the cache folder. For subtitle uploads.
@@ -126,6 +131,26 @@ impl KeyAlias {
             Self::Accounts => "homelab_account_store",
         }
     }
+}
+
+/// A WebAuthn assertion to ask for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PasskeyRequest {
+    /// The site's address, in whose name the app asks, as a browser does.
+    pub origin: String,
+    /// The server's `PublicKeyCredentialRequestOptions` as JSON.
+    pub options: String,
+    /// SHA-256 of the client data the app made. The passkey app signs this.
+    pub client_data_hash: [u8; 32],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PasskeyAnswer {
+    /// The assertion as JSON. Its client data is that of the passkey app and has to be replaced.
+    Signed(String),
+    Cancelled,
+    /// No passkey app is there, none has a passkey for the site, or none trusts this app.
+    Unavailable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

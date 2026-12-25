@@ -1,15 +1,18 @@
 # Pocket ID passkeys and domain association
 
-The app's passkey button starts a Pocket ID device-login request and opens its
-approval page in the system browser. The browser authenticates with the user's
-passkey using Pocket ID's HTTPS origin. The app exchanges the approved request
-for its own session and saves the returned cookies in WebView.
+The passkey button asks the user's passkey app, such as Bitwarden, through Android's Credential
+Manager. It needs Android 14. Pocket ID accepts only its own HTTPS address as the origin, not the
+origin of an Android app, so the app names that address as a browser does. It asks only for passkeys
+of the host that is set as Pocket ID.
 
-Pocket ID 2.19.3 accepts its HTTPS origin. A direct Android Credential Manager
-assertion uses an Android app origin, which this deployment does not accept.
-The app uses the browser approval flow and keeps the server's origin checks.
-The separate other-device button displays a QR code for approval on another
-signed-in device.
+The passkey app decides whether it trusts the app with that. Bitwarden shows "Unrecognized browser"
+once, and Trust adds the app to Settings, Autofill, Privileged apps. Tested on 2026-12-25 with
+Bitwarden 2026.12.0 and Pocket ID 2.19.3. A passkey app without such a list, for example Google's,
+refuses.
+
+When no passkey app answers, the app starts a device-login request and opens its approval page in the
+browser, and takes the session over once it is approved. The other-device button shows a QR code for
+the same page.
 
 ## Domain association
 

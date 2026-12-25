@@ -96,6 +96,11 @@ pub trait Backend: Send + Sync + 'static {
     /// or expired. Dropping it stops asking.
     #[allow(clippy::type_complexity)]
     fn login_with_device(&self) -> BoxFuture<Result<(DeviceLogin, BoxFuture<Result<Account>>)>>;
+    /// Signs in with the user's passkey app. `None` when no app on this device can, and the
+    /// browser is the way then. `Error::Cancelled` when the user closed the sheet.
+    fn login_with_passkey(&self) -> BoxFuture<Result<Option<Account>>> {
+        Box::pin(async { Ok(None) })
+    }
     /// Takes over the session the web view signed in with.
     fn login_from_web(&self) -> BoxFuture<Result<Account>>;
     /// `None` signs out and keeps the saved accounts.

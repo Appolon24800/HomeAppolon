@@ -251,6 +251,9 @@ pub struct Phone {
     pub glances: Mutex<Vec<Glance>>,
     /// What the web view reads from a service's page.
     pub page_key: Mutex<Option<String>>,
+    /// What the passkey app answers, and what it was asked.
+    pub passkey: Mutex<Option<PasskeyAnswer>>,
+    pub asked_passkey: Mutex<Option<PasskeyRequest>>,
     pub network: Mutex<Vec<futures::channel::mpsc::UnboundedSender<bool>>>,
 }
 
@@ -276,6 +279,8 @@ impl Phone {
             planned: Mutex::default(),
             glances: Mutex::default(),
             page_key: Mutex::default(),
+            passkey: Mutex::default(),
+            asked_passkey: Mutex::default(),
             network: Mutex::default(),
         })
     }
@@ -396,6 +401,12 @@ impl Platform for Phone {
 
     fn authenticate(&self, _: &str) -> BoxFuture<bool> {
         Box::pin(async { true })
+    }
+
+    fn passkey(&self, request: PasskeyRequest) -> BoxFuture<PasskeyAnswer> {
+        *self.asked_passkey.lock().unwrap() = Some(request);
+        let answer = self.passkey.lock().unwrap().clone();
+        Box::pin(async move { answer.unwrap_or(PasskeyAnswer::Unavailable) })
     }
 
     fn scan_qr(&self) -> BoxFuture<Option<String>> {

@@ -44,6 +44,8 @@ bind_java_type! {
         static fn share(text: JString),
         static fn haptic(kind: jint),
         static fn authenticate(token: jlong, reason: JString),
+        static fn passkey(token: jlong, origin: JString, request: JString, hash: jbyte[]),
+        static fn stop_passkey(token: jlong),
         static fn scan_qr(token: jlong),
         static fn pick_file(token: jlong, types: JString),
         static fn system_colors() -> JString,

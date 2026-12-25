@@ -152,6 +152,60 @@ fn signing_in_and_changing_accounts() {
 }
 
 #[test]
+fn a_passkey_signs_in_for_the_address_of_the_server() {
+    use base64::Engine as _;
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let site = Arc::new(std::sync::Mutex::new("127.0.0.1"));
+    let id = site.clone();
+    let fake = Fake::new(move |asked| match asked.path.as_str() {
+        "/api/webauthn/login/start" => ok(json!({
+            "challenge": "c-1_", "rpId": *id.lock().unwrap(), "userVerification": "preferred",
+        })
+        .to_string())
+        .header("set-cookie", "session=s1; Path=/; HttpOnly"),
+        "/api/webauthn/login/finish" if asked.header("cookie") == Some("session=s1") => {
+            ok(user("ann")).header("set-cookie", "access_token=ann1; Path=/; HttpOnly")
+        }
+        _ => answer(401, "{\"error\":\"no\"}"),
+    });
+    let place = fake.url();
+    let setup = Setup::with(Phone::new(), |options| {
+        options.pocket_id_url = format!("{place}/")
+    });
+    let (engine, phone) = (&setup.engine, &setup.phone);
+    let answers = |answer| *phone.passkey.lock().unwrap() = answer;
+    // Nobody can answer, so the browser has to.
+    assert_eq!(block_on(engine.login_with_passkey()), Ok(None));
+    answers(Some(PasskeyAnswer::Cancelled));
+    assert_eq!(block_on(engine.login_with_passkey()), Err(Error::Cancelled));
+    answers(Some(PasskeyAnswer::Signed("{\"id\":1}".into())));
+    assert!(block_on(engine.login_with_passkey()).is_err());
+    assert_eq!(fake.count(), 3, "nothing incomplete is sent");
+    let signed = json!({ "id": "k", "response": { "clientDataJSON": "e30", "signature": "x" } });
+    answers(Some(PasskeyAnswer::Signed(signed.to_string())));
+    let ann = block_on(engine.login_with_passkey()).unwrap().unwrap();
+    assert!(ann.active && ann.id == "ann");
+    assert_eq!(*phone.cookies.lock().unwrap(), ["access_token=ann1"]);
+    // What the passkey app signed is what the server reads.
+    let request = phone.asked_passkey.lock().unwrap().take().unwrap();
+    assert_eq!(request.origin, place);
+    let sent: serde_json::Value = serde_json::from_slice(&fake.last().body).unwrap();
+    assert_eq!(sent["response"]["signature"], "x");
+    let data = sent["response"]["clientDataJSON"].as_str().unwrap();
+    let data = URL_SAFE_NO_PAD.decode(data).unwrap();
+    let digest = ring::digest::digest(&ring::digest::SHA256, &data);
+    assert_eq!(digest.as_ref(), request.client_data_hash);
+    let expected = format!(
+        "{{\"type\":\"webauthn.get\",\"challenge\":\"c-1_\",\"origin\":\"{place}\",\"crossOrigin\":false}}"
+    );
+    assert_eq!(String::from_utf8(data).unwrap(), expected);
+    // A server may only ask for its own passkeys.
+    *site.lock().unwrap() = "bank.example";
+    assert!(block_on(engine.login_with_passkey()).is_err());
+    assert!(phone.asked_passkey.lock().unwrap().is_none());
+}
+
+#[test]
 fn an_ended_session_is_marked() {
     let ended = Arc::new(AtomicBool::new(false));
     let now = ended.clone();
