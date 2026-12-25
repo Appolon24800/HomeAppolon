@@ -147,6 +147,15 @@ impl Render for Hub {
     }
 }
 
+/// The row of servers of a page that moves with it.
+pub(crate) struct ServerBar(pub ServerId);
+
+impl Render for ServerBar {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        server_bar(Some(self.0.clone()), window, cx)
+    }
+}
+
 /// The dashboard, the servers and the settings of the one on screen, in one row.
 pub(crate) fn server_bar(
     current: Option<ServerId>,

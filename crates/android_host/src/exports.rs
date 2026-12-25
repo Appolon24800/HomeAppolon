@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use gpui::AppLifecyclePhase;
 use gpui_mobile::android::host::{self, Pointer};
-use gpui_mobile::android::{event_instant, jni as gpui_jni};
+use gpui_mobile::android::{event_instant, jni as gpui_jni, refresh_instant};
 use jni::errors::{Error, LogErrorAndDefault};
 use jni::objects::{JByteArray, JClass, JFloatArray, JObject, JString};
 use jni::sys::{jboolean, jfloat, jint, jlong};
@@ -400,6 +400,7 @@ extern "system" fn Java_dev_appolon_homelab_Native_backGesture(
     step: jint,
     right: jboolean,
     progress: jfloat,
+    millis: jlong,
 ) {
     guard(|| {
         send(Signal::Gesture(match step {
@@ -410,6 +411,7 @@ extern "system" fn Java_dev_appolon_homelab_Native_backGesture(
             }
             1 => BackGesture::Moved {
                 progress: progress.clamp(0., 1.),
+                time: refresh_instant(millis),
             },
             _ => BackGesture::Cancelled,
         }));

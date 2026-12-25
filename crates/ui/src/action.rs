@@ -20,7 +20,10 @@ struct Shared(Entity<Running>);
 impl Global for Shared {}
 
 pub(crate) fn init(cx: &mut App) {
-    let running = cx.new(|_| Running::default());
+    let running = cx.new(|cx| {
+        crate::turn::announce(cx);
+        Running::default()
+    });
     cx.set_global(Shared(running));
 }
 

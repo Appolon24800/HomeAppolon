@@ -219,7 +219,10 @@ fn a_back_gesture_can_be_let_go(cx: &mut TestAppContext) {
     open(Route::Servers, cx);
     for gesture in [
         BackGesture::Started { right_edge: true },
-        BackGesture::Moved { progress: 0.6 },
+        BackGesture::Moved {
+            progress: 0.6,
+            time: std::time::Instant::now(),
+        },
         BackGesture::Cancelled,
     ] {
         cx.update(|cx| crate::back_gesture(gesture, cx));
@@ -502,4 +505,28 @@ fn a_passkey_signs_in_and_the_browser_helps_out(cx: &mut TestAppContext) {
         assert_eq!(routes(cx), expected);
         finish(&demo, cx);
     }
+}
+
+/// While pages move they are drawn once, until something they show changes.
+#[gpui::test]
+fn a_page_in_motion_is_drawn_again_only_when_it_changed(cx: &mut TestAppContext) {
+    let demo = start(Options::default(), cx);
+    open(Route::Servers, cx);
+    cx.update(|cx| crate::back_gesture(BackGesture::Started { right_edge: false }, cx));
+    let mut screen = gpui::VisualTestContext::from_window(window(cx), cx);
+    let mut draw = || {
+        screen.update(|window, cx| {
+            let before = window.views_rendered();
+            window.draw(cx).clear(cx);
+            window.views_rendered() - before
+        })
+    };
+    draw();
+    draw();
+    assert!(draw() <= 2, "only the shell and its row of servers");
+    let remote = status(cx);
+    cx.run_until_parked();
+    remote.read_with(cx, |remote, _| assert!(remote.value().is_some()));
+    assert!(draw() > 10, "new data shows at once");
+    finish(&demo, cx);
 }

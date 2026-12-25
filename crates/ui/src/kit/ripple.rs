@@ -8,6 +8,8 @@ use gpui::{
     Position, Style, Window, fill, point, px, relative, size,
 };
 
+use crate::theme::ActiveTheme as _;
+
 const GROW: Duration = Duration::from_millis(225);
 const FADE: Duration = Duration::from_millis(375);
 const STRENGTH: f32 = 0.12;
@@ -103,7 +105,11 @@ impl Element for Ripple {
             wave.set(None);
             return;
         }
-        window.request_animation_frame();
+        // The wave of a page that another one covers stands still, so the page need not be drawn
+        // again while it goes under.
+        if cx.theme().on_top.get() {
+            window.request_animation_frame();
+        }
         let grown = (elapsed.as_secs_f32() / GROW.as_secs_f32()).min(1.);
         let gone = elapsed.as_secs_f32() / FADE.as_secs_f32();
         let color = self.color.opacity(STRENGTH * (1. - gone * gone));

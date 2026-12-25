@@ -201,8 +201,13 @@ impl Core {
         };
         let owner = server.as_ref().map_or("", |id| id.0.as_str());
         let name = sha256_hex(format!("{owner}\n{place}").as_bytes());
-        // A cover's address changes with the file. An icon keeps its name.
-        let fresh = DAY * if place.query().is_some() { 90 } else { 7 };
+        // A cover's address changes with the file. An icon keeps its name, and so does the picture
+        // of an account, which its owner expects to see change.
+        let fresh = match place.query() {
+            Some(_) => DAY * 90,
+            None if place.path().ends_with(crate::accounts::PICTURE) => DAY,
+            None => DAY * 7,
+        };
         let (core, now, wanted) = (self.clone(), self.now(), name.clone());
         let kept = blocking(move || Ok(core.images.read(&wanted, now))).await?;
         let old = match kept {

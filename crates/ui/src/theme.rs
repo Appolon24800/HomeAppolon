@@ -372,6 +372,7 @@ impl Theme {
         let scheme = homer
             .or_else(|| Scheme::system(&colors, dark))
             .unwrap_or_else(|| Scheme::fallback(dark));
+        crate::turn::changed(cx);
         cx.set_global(Self {
             active: RefCell::new(Arc::new(scheme)),
             server_bar: Cell::new(false),

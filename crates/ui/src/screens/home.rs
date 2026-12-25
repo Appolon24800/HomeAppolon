@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, Role, SharedString, Subscription, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Entity, ObjectFit, Role, SharedString, Subscription,
+    Window, div, img, px,
 };
 use model::{Account, Banner, Dashboard, Error, Event, Service, Settings, ThemeSource};
 
 use crate::hub::EventHub;
-use crate::kit::image::monogram;
+use crate::kit::image::{fetch, monogram};
 use crate::kit::{
     Button, FieldEvent, Icon, IconButton, Keyboard, Logo, Row, Scaffold, Section, SectionList,
     Sections, TextField, Type as _, col, empty, failed, line, pull, skeleton_rows, stale_line,
@@ -269,10 +270,26 @@ pub(crate) fn account_label(account: &Account) -> String {
         .unwrap_or_else(|| account.username.clone())
 }
 
-/// The initials of an account in a circle.
-pub(crate) fn avatar(label: Option<&str>, side: f32, colored_bar: bool, cx: &App) -> AnyElement {
+/// The picture of an account in a circle, or its initials until there is one.
+pub(crate) fn avatar(
+    account: Option<&Account>,
+    side: f32,
+    colored_bar: bool,
+    window: &Window,
+    cx: &mut App,
+) -> AnyElement {
+    let url = account.and_then(|account| account.picture.clone().map(SharedString::from));
+    if let Some(picture) = fetch(None, url.as_ref(), px(side), window, cx) {
+        return img(picture)
+            .flex_none()
+            .size(px(side))
+            .rounded_full()
+            .object_fit(ObjectFit::Cover)
+            .into_any_element();
+    }
     let scheme = cx.scheme();
-    let initials: String = label
+    let initials: String = account
+        .map(account_label)
         .unwrap_or_default()
         .split_whitespace()
         .take(2)
@@ -416,15 +433,15 @@ fn banner_view(banner: &Banner, cx: &App) -> AnyElement {
 }
 
 impl Render for Home {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let scheme = cx.scheme();
         let searching = self.search.is_some();
         let page = match &self.search {
             Some((field, _)) => Scaffold::new("Search").title_view(field.clone()),
             None => {
                 let account = Self::account(cx);
-                let label = account.as_ref().map(account_label);
                 let colored = scheme.bar != scheme.surface;
+                let avatar = avatar(account.as_ref(), 32., colored, window, cx);
                 Scaffold::new(crate::APP_NAME)
                     .root()
                     .colored()
@@ -445,7 +462,7 @@ impl Render for Home {
                             .size(px(48.))
                             .cursor_pointer()
                             .on_click(|_, _, cx| super::login::open_accounts(cx))
-                            .child(avatar(label.as_deref(), 32., colored, cx)),
+                            .child(avatar),
                     )
                     .action(
                         IconButton::new("more", Icon::MoreVert, "More")

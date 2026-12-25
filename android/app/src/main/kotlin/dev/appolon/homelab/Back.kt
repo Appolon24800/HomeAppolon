@@ -2,6 +2,7 @@ package dev.appolon.homelab
 
 import android.os.Build
 import android.view.MotionEvent
+import android.view.animation.AnimationUtils
 import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
@@ -77,14 +78,20 @@ internal class Back(private val activity: MainActivity) {
             // A back button held down starts one too, without a finger on the page.
             taking = right || event.swipeEdge == BackEvent.EDGE_LEFT
             if (activity.web.open) return
-            if (Native.started) Native.backGesture(STARTED, right, 0f)
+            if (Native.started) Native.backGesture(STARTED, right, 0f, 0L)
         }
 
         override fun onBackProgressed(event: BackEvent) {
             if (activity.web.open) {
                 activity.web.backProgress(event.progress)
             } else if (Native.started) {
-                Native.backGesture(MOVED, event.swipeEdge == BackEvent.EDGE_RIGHT, event.progress)
+                Native.backGesture(
+                    MOVED,
+                    event.swipeEdge == BackEvent.EDGE_RIGHT,
+                    event.progress,
+                    // Android moves the gesture on in its frames, so this is the refresh.
+                    AnimationUtils.currentAnimationTimeMillis(),
+                )
             }
         }
 
@@ -92,7 +99,7 @@ internal class Back(private val activity: MainActivity) {
             if (activity.web.open) {
                 activity.web.backProgress(0f)
             } else if (Native.started) {
-                Native.backGesture(CANCELLED, false, 0f)
+                Native.backGesture(CANCELLED, false, 0f, 0L)
             }
         }
 

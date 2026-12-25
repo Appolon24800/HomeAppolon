@@ -32,7 +32,7 @@ fn show(answer: model::Result<()>, cx: &mut App) {
 /// The sheet behind the avatar.
 pub(crate) fn open_accounts(cx: &mut App) {
     shell::sheet(
-        |_, cx| {
+        |window, cx| {
             let client = cx.global::<Services>().client.clone();
             let accounts = client.accounts();
             let busy = action::running(KEY, cx);
@@ -71,7 +71,7 @@ pub(crate) fn open_accounts(cx: &mut App) {
                             true => format!("{line} · session expired"),
                             false => line,
                         })
-                        .leading(avatar(Some(&label), 40., false, cx))
+                        .leading(avatar(Some(&account), 40., false, window, cx))
                         .disabled(busy)
                         .trailing(match account.active {
                             true => div()

@@ -7,20 +7,25 @@ use std::time::{Duration, Instant};
 
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, AnyView, App, Bounds, Context, DispatchPhase, FocusHandle, Global, HitboxBehavior,
-    MouseButton, Pixels, Point, Role, SharedString, Subscription, Task, TouchDragEvent, TouchPhase,
-    WeakEntity, Window, black, canvas, div, point, px,
+    AnyElement, AnyView, App, Bounds, Context, DispatchPhase, Entity, FocusHandle, Global,
+    HitboxBehavior, MouseButton, Pixels, Point, Role, SharedString, StyleRefinement, Subscription,
+    Task, TouchDragEvent, TouchPhase, WeakEntity, Window, black, canvas, div, point, px,
 };
 use model::{BackGesture, Event, ServerId};
 
+use crate::finger::Finger;
 use crate::hub::EventHub;
 use crate::kit::{Button, Icon, Type as _, col, line, quiet, ripple, said};
 use crate::route::Route;
+use crate::screens::hub::ServerBar;
 use crate::theme::{ActiveTheme as _, Scheme, Theme, themed};
+use crate::turn::{self, Picture, Place, turned};
 use crate::{Services, prefs};
 
 const ENTER: Duration = Duration::from_millis(300);
 const LEAVE: Duration = Duration::from_millis(240);
+const OVER_ENTER: Duration = Duration::from_millis(260);
+const OVER_LEAVE: Duration = Duration::from_millis(200);
 const TOAST: Duration = Duration::from_millis(4000);
 
 /// A page. Its state lives as long as the page is in the stack.
@@ -61,6 +66,9 @@ struct Entry {
     id: usize,
     route: Route,
     page: PageHandle,
+    /// The row of servers, for when it moves with the page.
+    bar: Option<Entity<ServerBar>>,
+    picture: Picture,
 }
 
 type Draw = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -151,6 +159,9 @@ enum Motion {
 struct Preview {
     left: bool,
     progress: f32,
+    finger: Finger,
+    /// Whether the next frame looks the finger up.
+    following: bool,
 }
 
 pub(crate) struct Root {
@@ -163,6 +174,8 @@ pub(crate) struct Root {
     preview: Option<Preview>,
     next_id: usize,
     held: Option<bool>,
+    /// What [`turn::changes`] said when the pages were drawn last.
+    changes: u64,
     focus: FocusHandle,
     _watch: Vec<Subscription>,
 }
@@ -185,11 +198,17 @@ pub(crate) fn focused_field(cx: &App) -> Option<(FocusHandle, Bounds<Pixels>)> {
     cx.try_global::<Focused>()?.0.borrow().clone()
 }
 
-fn eased(since: Instant, length: Duration, cx: &App) -> f32 {
+/// How long something has moved, by the refresh this frame is for. The time a frame happens to
+/// begin at is not even.
+fn elapsed(since: Instant, window: &Window) -> Duration {
+    window.frame_time().saturating_duration_since(since)
+}
+
+fn eased(since: Instant, length: Duration, window: &Window, cx: &App) -> f32 {
     if cx.reduce_motion() {
         return 1.;
     }
-    let share = (since.elapsed().as_secs_f32() / length.as_secs_f32()).min(1.);
+    let share = (elapsed(since, window).as_secs_f32() / length.as_secs_f32()).min(1.);
     // Close to Material's fast out, slow in.
     let left = 1. - share;
     1. - left * left * left
@@ -230,6 +249,7 @@ impl Root {
             preview: None,
             next_id: 0,
             held: None,
+            changes: 0,
             focus,
             _watch: watch,
         };
@@ -253,10 +273,13 @@ impl Root {
     fn add(&mut self, route: Route, cx: &mut App) {
         self.next_id += 1;
         let page = route.build(cx);
+        let server = route.server().filter(|_| route.has_server_bar()).cloned();
         self.stack.push(Entry {
             id: self.next_id,
             route,
             page,
+            bar: server.map(|server| cx.new(|_| ServerBar(server))),
+            picture: Picture::default(),
         });
     }
 
@@ -337,6 +360,8 @@ impl Root {
             id: entry.id,
             route: entry.route.clone(),
             page: entry.page.clone(),
+            bar: entry.bar.clone(),
+            picture: entry.picture.clone(),
         });
         if let Some(server) = pages.iter().find_map(|entry| entry.route.server()).cloned() {
             // Not the settings or the list of servers opened from there: coming back would lead
@@ -445,22 +470,48 @@ impl Root {
         self.pop(window, cx)
     }
 
-    fn gesture(&mut self, gesture: BackGesture, cx: &mut Context<Self>) {
+    fn gesture(&mut self, gesture: BackGesture, window: &mut Window, cx: &mut Context<Self>) {
         match gesture {
             BackGesture::Started { right_edge } => {
                 self.preview = Some(Preview {
                     left: right_edge,
                     progress: 0.,
+                    finger: Finger::default(),
+                    following: false,
                 });
             }
-            BackGesture::Moved { progress } => {
+            BackGesture::Moved { progress, time } => {
                 if let Some(preview) = &mut self.preview {
-                    preview.progress = progress.clamp(0., 1.);
+                    preview.finger.report(time, progress);
+                    self.follow(window, cx);
                 }
+                return;
             }
             BackGesture::Cancelled => self.preview = None,
         }
         cx.notify();
+    }
+
+    /// Moves the preview to where the finger is in the next frame, and goes on for as long as the
+    /// finger moves.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(preview) = &mut self.preview else {
+            return;
+        };
+        if !preview.finger.is_behind() || std::mem::replace(&mut preview.following, true) {
+            return;
+        }
+        cx.on_next_frame(window, |this, window, cx| {
+            let Some(preview) = &mut this.preview else {
+                return;
+            };
+            preview.following = false;
+            if let Some(progress) = preview.finger.at(window.frame_time()) {
+                preview.progress = progress;
+                cx.notify();
+                this.follow(window, cx);
+            }
+        });
     }
 
     fn toast(
@@ -514,8 +565,8 @@ impl Root {
     ) -> AnyElement {
         let id = overlay.id;
         let shown = match overlay.leaving {
-            Some(since) => 1. - eased(since, Duration::from_millis(200), cx),
-            None => eased(overlay.since, Duration::from_millis(260), cx),
+            Some(since) => 1. - eased(since, OVER_LEAVE, window, cx),
+            None => eased(overlay.since, OVER_ENTER, window, cx),
         };
         if shown < 1. {
             window.request_animation_frame();
@@ -670,7 +721,7 @@ impl Root {
         window: &Window,
         cx: &App,
     ) -> AnyElement {
-        let shown = eased(toast.since, Duration::from_millis(200), cx);
+        let shown = eased(toast.since, Duration::from_millis(200), window, cx);
         if shown < 1. {
             window.request_animation_frame();
         }
@@ -874,12 +925,12 @@ impl Render for Root {
         self.overlays.retain(|overlay| {
             overlay
                 .leaving
-                .is_none_or(|since| since.elapsed() < Duration::from_millis(200))
+                .is_none_or(|since| elapsed(since, window) < OVER_LEAVE)
         });
         self.tell_host(cx);
         let finished = match &self.motion {
-            Some(Motion::Enter { since, .. }) => since.elapsed() >= ENTER,
-            Some(Motion::Leave { since, .. }) => since.elapsed() >= LEAVE,
+            Some(Motion::Enter { since, .. }) => elapsed(*since, window) >= ENTER,
+            Some(Motion::Leave { since, .. }) => elapsed(*since, window) >= LEAVE,
             None => false,
         };
         if finished || cx.reduce_motion() {
@@ -915,7 +966,7 @@ impl Render for Root {
             scale: f32,
             dim: f32,
         }
-        let still = point(px(0.), px(0.));
+        let still = Place::STILL.shift;
         let mut shown = Vec::with_capacity(2);
         let base = |entry, dim| Shown {
             entry,
@@ -935,7 +986,7 @@ impl Render for Root {
         };
         match (&self.motion, preview) {
             (Some(Motion::Enter { since, up }), _) => {
-                let left = 1. - eased(*since, ENTER, cx);
+                let left = 1. - eased(*since, ENTER, window, cx);
                 if count > 1 {
                     shown.push(base(&self.stack[count - 2], 0.3 * (1. - left)));
                 }
@@ -961,7 +1012,7 @@ impl Render for Root {
                 }),
                 _,
             ) => {
-                let gone = eased(*since, LEAVE, cx);
+                let gone = eased(*since, LEAVE, window, cx);
                 if let Some(entry) = self.stack.last() {
                     shown.push(base(entry, 0.3 * (1. - gone)));
                 }
@@ -992,6 +1043,7 @@ impl Render for Root {
             .last()
             .map_or(Route::Home, |entry| entry.route.clone());
         let scheme = cx.scheme();
+        let safe_bottom = crate::insets(window).safe_area.bottom;
         let bar = |route: &Route| {
             let server = route.server().cloned();
             themed(
@@ -1002,6 +1054,25 @@ impl Render for Root {
             )
         };
         let last = shown.len().saturating_sub(1);
+        let turning = self.motion.is_some() || preview.is_some();
+        // While something moves over or with a page, the page is drawn again only when it
+        // changed. At rest each frame draws it, as pages do not watch all they read.
+        let kept = turning
+            || self.preview.is_some()
+            || self.overlays.iter().any(|overlay| {
+                overlay.leaving.is_some()
+                    || overlay.pulled > px(0.)
+                    || elapsed(overlay.since, window) < OVER_ENTER
+            });
+        let changes = turn::changes(cx);
+        let stale = std::mem::replace(&mut self.changes, changes) != changes;
+        let keep = |view: AnyView| match kept {
+            true => view
+                .cached(StyleRefinement::default().size_full())
+                .stale(stale)
+                .into_any_element(),
+            false => view.into_any_element(),
+        };
         let pages: Vec<_> = shown
             .into_iter()
             .enumerate()
@@ -1009,29 +1080,49 @@ impl Render for Root {
                 let route = &page.entry.route;
                 let moved = page.shift != still || page.scale < 1.;
                 let id = page.entry.id;
-                col()
-                    .id(("page", page.entry.id))
-                    .absolute()
-                    .inset_0()
-                    .when(moved, |this| {
-                        this.layer_translate(page.shift).layer_scale(page.scale)
-                    })
-                    .when(page.scale < 1., |this| {
-                        this.rounded(px(28.) * ((1. - page.scale) * 10.).min(1.))
-                            .overflow_hidden()
-                            .clip_corners()
-                    })
-                    .when(place == last && moved, |this| this.shadow_lg())
+                let lifted = moved && place == last;
+                let content = col()
+                    .size_full()
+                    .when(lifted, |this| this.shadow_lg())
                     .child(
                         div().flex_1().min_h_0().w_full().child(
-                            themed(scheme.clone(), page.entry.page.view.clone())
+                            themed(scheme.clone(), keep(page.entry.page.view.clone()))
                                 .server_bar(route.has_server_bar())
                                 .on_top(place == last),
                         ),
                     )
-                    .when(!shared_bar && !keyboard && route.has_server_bar(), |this| {
-                        this.child(bar(route))
-                    })
+                    .when(!shared_bar && !keyboard, |this| {
+                        this.children(page.entry.bar.clone().map(|bar| {
+                            // Large text can need a higher row, which only drawing it tells.
+                            let known = cx.theme().font_scale <= 1.3;
+                            let height = px(56.) + safe_bottom;
+                            div()
+                                .flex_none()
+                                .w_full()
+                                .when(known, |this| this.h(height))
+                                .child(themed(
+                                    scheme.clone(),
+                                    match known {
+                                        true => keep(bar.into()),
+                                        false => bar.into_any_element(),
+                                    },
+                                ))
+                        }))
+                    });
+                let place_now = turning.then_some(Place {
+                    shift: page.shift,
+                    scale: page.scale,
+                });
+                div()
+                    .id(("page", page.entry.id))
+                    .absolute()
+                    .inset_0()
+                    .child(turned(
+                        page.entry.picture.clone(),
+                        place_now,
+                        lifted,
+                        content,
+                    ))
                     .when(page.dim > 0., |this| {
                         this.child(
                             div()
@@ -1296,7 +1387,7 @@ pub(crate) fn back(cx: &mut App) -> bool {
 }
 
 pub(crate) fn back_gesture(gesture: BackGesture, cx: &mut App) {
-    with_root(cx, |root, cx| root.gesture(gesture, cx));
+    in_window(cx, |root, window, cx| root.gesture(gesture, window, cx));
 }
 
 pub(crate) fn system_changed(cx: &mut App) {

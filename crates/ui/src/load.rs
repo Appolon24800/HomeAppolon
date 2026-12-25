@@ -86,6 +86,7 @@ impl<T: Send + Sync + 'static> Remote<T> {
 
     fn with(request: RawGet, start: Start<T>, cx: &mut App) -> Entity<Self> {
         cx.new(|cx| {
+            crate::turn::announce(cx);
             let hub = EventHub::entity(cx);
             let mut this = Self {
                 value: None,
@@ -299,6 +300,7 @@ where
     T: api::Field + DeserializeOwned + Send + Sync + 'static,
 {
     pub fn new(ask: impl Fn(i64) -> Get<api::Page<T>> + 'static, cx: &mut Context<Self>) -> Self {
+        crate::turn::announce(cx);
         let mut this = Self {
             ask: Box::new(ask),
             pages: Vec::new(),

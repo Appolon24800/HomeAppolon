@@ -109,9 +109,10 @@ pub enum BackGesture {
     Started {
         right_edge: bool,
     },
-    /// From 0 to 1.
+    /// From 0 to 1, at a refresh of the display.
     Moved {
         progress: f32,
+        time: std::time::Instant,
     },
     Cancelled,
 }

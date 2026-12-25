@@ -119,9 +119,12 @@ internal object Native {
     @JvmStatic
     external fun back()
 
-    /** `step` is 0 for the start, 1 for a move and 2 for the end without going back. */
+    /**
+     * `step` is 0 for the start, 1 for a move and 2 for the end without going back. `millis` is
+     * the refresh it belongs to, on the animation clock.
+     */
     @JvmStatic
-    external fun backGesture(step: Int, right: Boolean, progress: Float)
+    external fun backGesture(step: Int, right: Boolean, progress: Float, millis: Long)
 
     const val TAG = "homelab"
 }

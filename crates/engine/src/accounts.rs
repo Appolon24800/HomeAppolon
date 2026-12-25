@@ -18,6 +18,9 @@ use crate::lock;
 use crate::net::{Failure, Reply, Request};
 use crate::secrets::{base64_decode, base64_encode, base64_url, sha256};
 
+/// The file name of an account's picture.
+pub const PICTURE: &str = "profile-picture.png";
+
 #[derive(Default)]
 pub struct Accounts {
     saved: Mutex<Saved>,
@@ -83,7 +86,8 @@ impl SavedAccount {
 }
 
 impl Saved {
-    fn shown(&self) -> Vec<Account> {
+    /// `site` is where Pocket ID answers.
+    fn shown(&self, site: Option<&Url>) -> Vec<Account> {
         self.accounts
             .iter()
             .map(|account| Account {
@@ -91,12 +95,19 @@ impl Saved {
                 username: account.username.clone(),
                 email: account.email.clone(),
                 display_name: account.display_name.clone(),
+                picture: site.map(|site| picture_of(site, &account.id)),
                 is_admin: account.is_admin,
                 active: self.active_account_id.as_ref() == Some(&account.id),
                 expired: account.expired || account.session_cookies.is_empty(),
             })
             .collect()
     }
+}
+
+/// Pocket ID shows the picture of an account, or its initials, to everyone.
+fn picture_of(site: &Url, id: &str) -> String {
+    let site = site.as_str().trim_end_matches('/');
+    format!("{site}/api/users/{}/{PICTURE}", api::segment(id))
 }
 
 /// Whether a `name=value` pair is the cookie `name`, with or without a browser's prefix.
@@ -166,7 +177,7 @@ impl Core {
     }
 
     pub fn accounts(&self) -> Vec<Account> {
-        lock(&self.accounts.saved).shown()
+        lock(&self.accounts.saved).shown(self.account_url().ok().as_ref())
     }
 
     async fn save_accounts(self: &Arc<Self>, change: impl FnOnce(&mut Saved)) -> Result<()> {

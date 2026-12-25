@@ -104,6 +104,7 @@ impl EventHub {
             };
             this.read_servers(cx);
             this.read_queue(cx);
+            crate::turn::announce(cx);
             this
         });
         cx.set_global(Shared(hub));

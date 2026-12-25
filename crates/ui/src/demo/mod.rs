@@ -138,11 +138,12 @@ impl Demo {
                 ),
             ],
         };
-        let account = |id: &str, name: &str, mail: &str, active| Account {
+        let account = |id: &str, name: &str, mail: &str, active: bool| Account {
             id: id.to_owned(),
             username: name.to_lowercase().replace(' ', "."),
             email: Some(mail.to_owned()),
             display_name: Some(name.to_owned()),
+            picture: active.then(|| format!("https://auth.example.org/{id}.png")),
             is_admin: active,
             active,
             expired: false,

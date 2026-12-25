@@ -56,10 +56,13 @@ impl Global for Shared {}
 
 impl Images {
     pub(crate) fn init(cx: &mut App) {
-        let images = cx.new(|_| Self {
-            entries: HashMap::new(),
-            bytes: 0,
-            loading: 0,
+        let images = cx.new(|cx| {
+            crate::turn::announce(cx);
+            Self {
+                entries: HashMap::new(),
+                bytes: 0,
+                loading: 0,
+            }
         });
         cx.set_global(Shared(images));
     }
@@ -215,7 +218,7 @@ fn decode(body: &[u8], side: u32, svg: &SvgRenderer) -> Option<Arc<RenderImage>>
     Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
 }
 
-fn fetch(
+pub(crate) fn fetch(
     server: Option<&ServerId>,
     url: Option<&SharedString>,
     width: Pixels,

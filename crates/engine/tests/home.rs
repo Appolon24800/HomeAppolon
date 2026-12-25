@@ -113,6 +113,8 @@ fn signing_in_and_changing_accounts() {
     assert!(engine.accounts().is_empty());
     let ann = block_on(engine.login_with_code("42")).unwrap();
     assert!(ann.active && !ann.expired);
+    let picture = format!("{place}/api/users/ann/profile-picture.png");
+    assert_eq!(ann.picture, Some(picture));
     assert_eq!(*phone.cookies.lock().unwrap(), ["access_token=ann1"]);
     assert_eq!(events.try_recv(), Ok(Event::Account));
 

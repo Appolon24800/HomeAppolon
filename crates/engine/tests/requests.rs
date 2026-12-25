@@ -368,6 +368,26 @@ fn covers_are_cached_and_checked() {
 }
 
 #[test]
+fn the_picture_of_an_account_is_asked_for_again_after_a_day() {
+    let fake = Fake::new(|_| ok(b"\x89PNG".to_vec()));
+    let setup = Setup::new();
+    let read = |file: &str| {
+        let url = format!("{}/api/users/a/{file}", fake.url());
+        block_on(setup.engine.image(None, &url)).unwrap();
+    };
+    for file in ["profile-picture.png", "icon.png"] {
+        read(file);
+        read(file);
+    }
+    assert_eq!(fake.count(), 2);
+    setup.clock.add(Duration::from_secs(25 * 3600));
+    read("icon.png");
+    assert_eq!(fake.count(), 2);
+    read("profile-picture.png");
+    assert_eq!(fake.count(), 3);
+}
+
+#[test]
 fn a_disk_without_room_costs_only_the_copy() {
     let (setup, fake, id) = single(|| ok("[1]"));
     // A folder in the place of the database cannot be written.

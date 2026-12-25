@@ -15,6 +15,7 @@ mod arr;
 mod bazarr;
 #[cfg(any(test, not(target_os = "android")))]
 pub mod demo;
+mod finger;
 pub mod form;
 pub mod format;
 pub mod hub;
@@ -29,6 +30,7 @@ pub mod route;
 mod screens;
 pub mod shell;
 pub mod theme;
+mod turn;
 
 #[cfg(test)]
 mod tests;
@@ -47,6 +49,7 @@ impl Global for Services {}
 /// Sets the app up without a window. Android calls it before a surface exists.
 pub fn init(services: Services, cx: &mut App) {
     cx.set_global(services);
+    turn::init(cx);
     kit::field::bind_keys(cx);
     kit::image::Images::init(cx);
     action::init(cx);

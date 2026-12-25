@@ -119,6 +119,14 @@ with a name of its own, so `preset` holds that name.
 sync profiles, indexer proxies, download clients, connections, general, tags, status, tasks, logs,
 backups and updates. The gear opens them.
 
+## Motion
+
+While pages change, a back gesture is held or a sheet opens, the shell caches the pages and only
+moves their picture (`turn.rs`). A page is then drawn again when its view is notified or when
+`turn::changes` moves on. `Remote`, `Paged`, the pictures, the servers and the running writes move
+it on by themselves. An entity of your own that a page reads without observing it needs
+`turn::announce(cx)` where it is made. Time motion with `Window::frame_time`, not with `elapsed`.
+
 ## Components
 
 All in `kit`. They take their colors from `cx.scheme()` and their sizes from Material 3.

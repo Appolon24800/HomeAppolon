@@ -56,6 +56,8 @@ pub struct Account {
     pub username: String,
     pub email: Option<String>,
     pub display_name: Option<String>,
+    /// Where the account's picture is. Anyone may read it.
+    pub picture: Option<String>,
     pub is_admin: bool,
     pub active: bool,
     /// The server no longer accepts the stored session.
