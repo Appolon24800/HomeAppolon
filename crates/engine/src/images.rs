@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use futures::FutureExt;
 use futures::future::{BoxFuture, WeakShared};
@@ -13,10 +13,11 @@ use tokio::sync::Semaphore;
 use url::Url;
 
 use crate::address::{is_below, same_origin};
-use crate::core::{Core, Target, blocking};
+use crate::core::{Core, Target, blocking, looks_like_page};
 use crate::files;
 use crate::lock;
 use crate::net::{Request, Route};
+use crate::renew::Asker;
 use crate::secrets::{base64_decode, sha256_hex};
 
 type Answer = Result<Arc<[u8]>>;
@@ -215,7 +216,17 @@ impl Core {
         let result = if gone {
             Err(Error::NotFound)
         } else {
-            self.image_flight(name, target, place).await
+            let since = Instant::now();
+            let result = self.image_flight(name.clone(), target, place.clone()).await;
+            match (&server, result) {
+                (Some(id), Err(Error::Unauthorized))
+                    if self.renew(id, since, Asker::Page).await =>
+                {
+                    let target = self.target(id).await?;
+                    self.image_flight(name, Some(target), place).await
+                }
+                (_, result) => result,
+            }
         };
         match (result, old) {
             (Err(_), Some(old)) => Ok(old.into()),
@@ -254,6 +265,9 @@ impl Core {
         place: Url,
     ) -> Answer {
         let _permit = self.images.permits.clone().acquire_owned().await;
+        let own = target
+            .as_ref()
+            .is_some_and(|target| is_below(&place, &target.base));
         let reply = match &target {
             Some(target) => self.server_file(target, place).await,
             None => {
@@ -262,7 +276,9 @@ impl Core {
             }
         };
         let body = match reply {
-            Ok(body) => body.body,
+            // The sign-in in front of the server answers with its page.
+            Ok(reply) if own && looks_like_page(&reply) => return Err(Error::Unauthorized),
+            Ok(reply) => reply.body,
             Err(error) => {
                 if error == Error::NotFound {
                     let until = self.now() + Duration::from_secs(600);

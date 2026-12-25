@@ -349,14 +349,13 @@ fn covers_are_cached_and_checked() {
         assert_eq!(*read(cover).unwrap(), *image);
     }
     assert_eq!(fake.count(), 1);
-    assert!(matches!(
-        read("/MediaCover/2/poster.jpg"),
-        Err(Error::Unexpected { .. })
-    ));
+    // A login page is no image.
+    assert_eq!(read("/MediaCover/2/poster.jpg"), Err(Error::Unauthorized));
+    let before = fake.count();
     for _ in 0..2 {
         assert_eq!(read("/MediaCover/3/poster.jpg"), Err(Error::NotFound));
     }
-    assert_eq!(fake.count(), 3);
+    assert_eq!(fake.count(), before + 1);
     // An image from elsewhere comes without the key.
     let away = Fake::new(move |_| ok(b"GIF89a".to_vec()));
     read(&format!("{}/a.gif", away.url())).unwrap();

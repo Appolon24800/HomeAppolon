@@ -34,6 +34,7 @@ fn world() -> World {
             "/api/webauthn/login/finish" => {
                 ok(user).header("set-cookie", "access_token=ann; Path=/")
             }
+            "/authorize" => ok("<!doctype html><html></html>"),
             _ => answer(401, ""),
         }
     });
@@ -48,6 +49,7 @@ fn world() -> World {
             "/oauth2/start" => answer(302, "").header("location", &authorize),
             _ if !session => answer(302, "").header("location", "/oauth2/start"),
             "/sonarr/initialize.json" => ok(format!("{{\"apiKey\":\"{wanted}\"}}")),
+            "/sonarr/api/v3/mediacover/1/poster.jpg" => ok(b"\x89PNG".as_slice()),
             _ if asked.header("x-api-key") != Some(wanted) => answer(401, ""),
             "/sonarr/api/v3/system/status" => ok("{\"appName\":\"Sonarr\",\"version\":\"4\"}"),
             _ => ok("[1]"),
@@ -221,4 +223,18 @@ fn a_connection_test_opens_the_session_first() {
     assert_eq!(world.pages(), 1);
     // A wrong key is still said to be wrong.
     assert_eq!(probe(NEW_KEY), Err(Error::Unauthorized));
+}
+
+#[test]
+fn a_poster_loads_after_the_sign_in() {
+    let world = world();
+    let poster = || {
+        let engine = &world.setup.engine;
+        block_on(engine.image(Some(&world.id), "/sonarr/MediaCover/1/poster.jpg"))
+    };
+    assert_eq!(poster(), Err(Error::Unauthorized));
+    world.setup.engine.set_visible(true);
+    world.cookies(&["access_token=ann"]);
+    assert_eq!(&*poster().unwrap(), b"\x89PNG");
+    assert_eq!(world.pages(), 1);
 }
