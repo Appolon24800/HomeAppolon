@@ -15,6 +15,8 @@ Lidarr, Prowlarr and Bazarr, for 64-bit ARM devices with Android 10 or later. It
 - Searches the libraries of all servers at once.
 - Updates live while a server is on screen, and checks in the background for notifications, without
   Google services.
+- Renews an ended sign-in in front of a server and reads its API key again when it changed. It asks
+  for a passkey only when Pocket ID has no session either.
 - Signs in to Pocket ID with a passkey from Bitwarden or another passkey app, with a code, or on
   another device.
 - Reaches servers through an HTTP or SOCKS5 proxy or Orbot, and can pin a self-signed certificate.

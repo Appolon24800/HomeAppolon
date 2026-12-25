@@ -24,6 +24,7 @@ use crate::live::Live;
 use crate::lock;
 use crate::net::{Failure, Hop, Net, Reply, Request, Route, Via};
 use crate::queue::Queue;
+use crate::renew::{Asker, Renewals};
 use crate::secrets::{Secrets, base64_encode, random_id};
 use crate::state::{ProxyKind, StateFile, StoredProxy};
 use crate::store::{Cache, Stored, Work};
@@ -79,6 +80,7 @@ struct Expiries {
 }
 
 /// A server with everything a request to it needs.
+#[derive(Clone)]
 pub struct Target {
     pub id: ServerId,
     pub app: model::AppType,
@@ -103,6 +105,7 @@ pub struct Core {
     pub homer: Homer,
     pub accounts: Accounts,
     pub live: Live,
+    pub renewals: Renewals,
     pub visible: watch::Sender<bool>,
     /// Wakes the task that sends waiting changes.
     pub kick: Notify,
@@ -184,6 +187,7 @@ impl Core {
             homer: Homer::default(),
             accounts: Accounts::default(),
             live: Live::default(),
+            renewals: Renewals::default(),
             visible: watch::channel(false).0,
             kick: Notify::new(),
             listeners: Mutex::default(),
@@ -476,6 +480,19 @@ impl Core {
     }
 
     pub async fn get(self: Arc<Self>, request: RawGet, policy: Policy) -> Result<RawLoaded> {
+        let asker = match policy {
+            Policy::Refresh => Asker::User,
+            _ => Asker::Page,
+        };
+        self.read(request, policy, asker).await
+    }
+
+    pub async fn read(
+        self: Arc<Self>,
+        request: RawGet,
+        policy: Policy,
+        asker: Asker,
+    ) -> Result<RawLoaded> {
         let name = name_of(&request);
         let look = {
             let (core, id, name) = (self.clone(), request.server.clone(), name.clone());
@@ -501,7 +518,14 @@ impl Core {
             }
             _ => {}
         }
-        let error = match self.join_flight(request, name).await {
+        let since = Instant::now();
+        let mut answer = self.join_flight(request.clone(), name.clone()).await;
+        if matches!(answer, Err(Error::Unauthorized))
+            && self.renew(&request.server, since, asker).await
+        {
+            answer = self.join_flight(request, name).await;
+        }
+        let error = match answer {
             Ok(loaded) => return Ok(loaded),
             Err(error) => error,
         };
@@ -668,6 +692,20 @@ impl Core {
 
     /// Sends one change now. Its answer makes other answers old.
     pub async fn perform(self: &Arc<Self>, write: &RawWrite) -> Result<Arc<[u8]>, Failure> {
+        let since = Instant::now();
+        match self.attempt(write).await {
+            // A refused change was not made.
+            Err(failure)
+                if failure.error == Error::Unauthorized
+                    && self.renew(&write.server, since, Asker::Page).await =>
+            {
+                self.attempt(write).await
+            }
+            other => other,
+        }
+    }
+
+    async fn attempt(self: &Arc<Self>, write: &RawWrite) -> Result<Arc<[u8]>, Failure> {
         let target = self.target(&write.server).await.map_err(Failure::unsent)?;
         let url = join(&target.base_text(), &write.path, &write.query).map_err(Failure::unsent)?;
         let body = match (&write.upload, &write.body) {

@@ -12,6 +12,7 @@ mod live;
 mod migrate;
 mod net;
 mod queue;
+mod renew;
 mod secrets;
 mod servers;
 mod state;

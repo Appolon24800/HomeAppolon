@@ -251,6 +251,9 @@ pub struct Phone {
     pub glances: Mutex<Vec<Glance>>,
     /// What the web view reads from a service's page.
     pub page_key: Mutex<Option<String>>,
+    /// The session a sign-in leaves behind when that page is opened with one of Pocket ID.
+    pub page_session: Mutex<Option<String>>,
+    pub pages: AtomicUsize,
     /// What the passkey app answers, and what it was asked.
     pub passkey: Mutex<Option<PasskeyAnswer>>,
     pub asked_passkey: Mutex<Option<PasskeyRequest>>,
@@ -279,6 +282,8 @@ impl Phone {
             planned: Mutex::default(),
             glances: Mutex::default(),
             page_key: Mutex::default(),
+            page_session: Mutex::default(),
+            pages: AtomicUsize::new(0),
             passkey: Mutex::default(),
             asked_passkey: Mutex::default(),
             network: Mutex::default(),
@@ -352,7 +357,15 @@ impl Platform for Phone {
     }
 
     fn find_api_key(&self, _: AppType, _: &str) -> BoxFuture<Option<String>> {
+        self.pages.fetch_add(1, Ordering::SeqCst);
         let key = self.page_key.lock().unwrap().clone();
+        if let Some(session) = self.page_session.lock().unwrap().clone() {
+            let mut cookies = self.cookies.lock().unwrap();
+            if !cookies.iter().any(|pair| pair.starts_with("access_token=")) {
+                return Box::pin(async { None });
+            }
+            cookies.push(session);
+        }
         Box::pin(async move { key })
     }
 

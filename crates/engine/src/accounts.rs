@@ -140,7 +140,7 @@ fn words(reply: &Reply) -> Error {
 }
 
 impl Core {
-    fn account_url(&self) -> Result<Url> {
+    pub fn account_url(&self) -> Result<Url> {
         let chosen = self.state.read(|state| state.pocket_id_url.clone());
         let url = chosen.unwrap_or_else(|| self.options.pocket_id_url.clone());
         Url::parse(url.trim_end_matches('/'))
@@ -187,6 +187,7 @@ impl Core {
         })
         .await?;
         self.forget_cookies();
+        self.renewals.forget();
         self.emit(Event::Account);
         Ok(())
     }
@@ -580,6 +581,21 @@ impl Core {
             }
         })
         .await
+    }
+
+    /// Whether the web view holds a session that Pocket ID accepts.
+    pub async fn signed_in(self: &Arc<Self>) -> Result<bool> {
+        let cookies = self.web_session().await?;
+        if !cookies.iter().any(|pair| is_cookie(pair, "access_token")) {
+            return Ok(false);
+        }
+        let path = ["users", "me"];
+        let reply = self.ask_pocket(Method::GET, &path, &cookies, None).await?;
+        match reply.status.as_u16() {
+            200..=299 => Ok(true),
+            401 | 403 => Ok(false),
+            _ => Err(words(&reply)),
+        }
     }
 
     /// Asks once after a start whether the active session still works.

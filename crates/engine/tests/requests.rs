@@ -87,7 +87,7 @@ fn a_failed_refresh_shows_the_stored_answer() {
 
 #[test]
 fn error_answers() {
-    assert_eq!(failure(|| answer(401, "")), (Error::Unauthorized, 1));
+    assert_eq!(failure(|| answer(401, "")).0, Error::Unauthorized);
     assert_eq!(failure(|| answer(404, "")), (Error::NotFound, 1));
     let (error, _) = failure(|| answer(403, "<html>nginx</html>"));
     let message = "The server denies access to this".to_owned();

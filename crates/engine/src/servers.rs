@@ -1,6 +1,7 @@
 //! Adding, testing, editing and removing servers.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use http::StatusCode;
 use model::{
@@ -13,6 +14,7 @@ use url::Url;
 use crate::address::{ServerHint, join, linked_server, normalize, server_hint};
 use crate::core::{Core, Target, blocking, looks_like_page};
 use crate::net::Route;
+use crate::renew::Asker;
 use crate::secrets::Secrets;
 use crate::state::{State, StoredProxy, StoredServer};
 
@@ -318,9 +320,16 @@ impl Core {
 
     pub async fn probe(self: Arc<Self>, draft: ServerDraft) -> Result<Probe> {
         self.forget_cookies();
+        let since = Instant::now();
         let app = draft.app;
         let target = self.draft_target(draft).await?;
-        match self.read_status(&target, app).await? {
+        let mut status = self.read_status(&target, app).await;
+        if matches!(status, Err(Error::Unauthorized)) {
+            // Only the session may be missing. The key in the draft stays the one that is tested.
+            self.key_after_sign_in(&target, since, Asker::User).await?;
+            status = self.read_status(&target, app).await;
+        }
+        match status? {
             Status::Is(probe) if probe.app == app => return Ok(probe),
             Status::Is(probe) => return Err(wrong_app(probe.app, app)),
             Status::Page => {
@@ -345,7 +354,7 @@ impl Core {
         Err(Error::Invalid(text))
     }
 
-    async fn read_status(&self, target: &Target, app: AppType) -> Result<Status> {
+    pub async fn read_status(&self, target: &Target, app: AppType) -> Result<Status> {
         let path = api::Arr::new(&target.id, app).path("system/status");
         let url = join(&target.base_text(), &path, &[])?;
         let reply = self
@@ -409,9 +418,9 @@ impl Core {
         Ok(self.save_server(draft).await?.id)
     }
 
-    /// Reads the key that a web interface hands to a browser with a session.
+    /// The key of a server that is not stored yet, from its own web interface.
     async fn key_from_web(self: &Arc<Self>, app: AppType, base_url: &str) -> Result<String> {
-        self.forget_cookies();
+        let since = Instant::now();
         let invalid = |_| Error::Invalid("The address is not valid".into());
         let target = Target {
             id: ServerId(String::new()),
@@ -422,32 +431,15 @@ impl Core {
             login: None,
             revision: (0, 0),
         };
-        let paths: &[&str] = match app {
-            AppType::Bazarr => &[""],
-            _ => &["initialize.json", "initialize.js"],
-        };
-        for path in paths {
-            let url = join(base_url, path, &[])?;
-            let wait = self.options.wait / 2;
-            let reply = self.call(&target, Method::Get, url, None, wait).await;
-            // Without a connection the web view cannot help either.
-            let reply = match reply.map_err(|failure| failure.error) {
-                Err(error) if error.is_transient() => return Err(error),
-                Err(_) => break,
-                Ok(reply) => reply,
-            };
-            if let Some(key) = find_key(&String::from_utf8_lossy(&reply.body)) {
-                return Ok(key);
-            }
+        match self.key_from_page(&target).await? {
+            Some(key) => Ok(key),
+            None => self.key_after_sign_in(&target, since, Asker::User).await,
         }
-        // The page itself may get further, for example through a sign-in it renews by script.
-        let key = self.platform.find_api_key(app, base_url).await;
-        key.ok_or(Error::Unauthorized)
     }
 }
 
 /// The value after `apiKey` in JSON or in a script.
-fn find_key(text: &str) -> Option<String> {
+pub fn find_key(text: &str) -> Option<String> {
     let lower = text.to_ascii_lowercase();
     let mut from = 0;
     while let Some(at) = lower.get(from..)?.find("apikey") {
@@ -469,7 +461,7 @@ fn find_key(text: &str) -> Option<String> {
     None
 }
 
-enum Status {
+pub enum Status {
     Is(Probe),
     Page,
     Nothing,

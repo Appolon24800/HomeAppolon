@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::address::server_link;
 use crate::core::{Core, blocking};
+use crate::renew::Asker;
 use crate::state::StoredServer;
 
 const HOUR: i64 = 3600;
@@ -191,7 +192,8 @@ impl Core {
         get: Get<T>,
         look: &mut Look,
     ) -> Option<T> {
-        let body = self.clone().get(get.raw, Policy::Refresh).await.ok();
+        let body = self.clone().read(get.raw, Policy::Refresh, Asker::Nobody);
+        let body = body.await.ok();
         let body = body.filter(|body| body.stale.is_none());
         let value = match body {
             Some(body) => blocking(move || {
