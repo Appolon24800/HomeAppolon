@@ -486,13 +486,6 @@ impl Root {
         cx.notify();
     }
 
-    fn scheme_of(route: &Route, cx: &App) -> Arc<Scheme> {
-        match route.is_native() {
-            true => cx.theme().native.clone(),
-            false => cx.theme().dashboard.clone(),
-        }
-    }
-
     /// Tells the host what it needs to know of this frame, when it changed.
     fn tell_host(&mut self, cx: &mut Context<Self>) {
         let platform = cx.global::<Services>().platform.clone();
@@ -998,12 +991,11 @@ impl Render for Root {
             .stack
             .last()
             .map_or(Route::Home, |entry| entry.route.clone());
-        let scheme = Self::scheme_of(&top_route, cx);
-        let native = cx.theme().native.clone();
+        let scheme = cx.scheme();
         let bar = |route: &Route| {
             let server = route.server().cloned();
             themed(
-                native.clone(),
+                scheme.clone(),
                 Lazily(Some(Box::new(move |window, cx| {
                     crate::screens::hub::server_bar(server, window, cx).into_any_element()
                 }))),
@@ -1032,7 +1024,7 @@ impl Render for Root {
                     .when(place == last && moved, |this| this.shadow_lg())
                     .child(
                         div().flex_1().min_h_0().w_full().child(
-                            themed(Self::scheme_of(route, cx), page.entry.page.view.clone())
+                            themed(scheme.clone(), page.entry.page.view.clone())
                                 .server_bar(route.has_server_bar())
                                 .on_top(place == last),
                         ),

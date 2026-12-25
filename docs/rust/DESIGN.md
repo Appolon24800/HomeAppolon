@@ -39,7 +39,7 @@ in December 2026, whose last commit is `12ce0fc`.
 - An answer that arrives after the user moved on, switched server or edited the server is dropped.
 - Secrets never reach a log, an error text, a notification, `Debug` output or the task switcher.
 - Text comes from one place per crate, in English, short. No explanations nobody asked for.
-- The dashboard takes its colors from Homer or Material You, and the components follow Material 3.
+- The whole app takes its colors from Homer or Material You, and the components follow Material 3.
 - Tests are fast, parallel and offline. Time-dependent code takes a clock.
 
 ## Build and look

@@ -60,8 +60,7 @@ impl Route {
         }
     }
 
-    /// Whether the page belongs to the native half, which has the servers at its foot and always
-    /// takes the phone's colors.
+    /// Whether the page belongs to the native half, which has the servers at its foot.
     pub fn is_native(&self) -> bool {
         self.server().is_some()
             || matches!(

@@ -460,3 +460,22 @@ fn every_page_draws_in_every_state(cx: &mut TestAppContext) {
     assert_eq!(routes(cx), [Route::Home]);
     finish(&demo, cx);
 }
+
+#[gpui::test]
+fn the_whole_app_has_the_colors_of_the_dashboard(cx: &mut TestAppContext) {
+    use crate::theme::ActiveTheme as _;
+    let demo = start(Options::default(), cx);
+    let homer = cx.update(|cx| cx.scheme().primary);
+    let mut other = cx.new_app();
+    let system = Options {
+        theme: model::ThemeSource::System,
+        ..Options::default()
+    };
+    let phone = start(system, &mut other);
+    assert_ne!(other.update(|cx| cx.scheme().primary), homer);
+    finish(&phone, &mut other);
+    cx.update(|cx| shell::open_server(server("radarr"), cx));
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| cx.scheme().primary), homer);
+    finish(&demo, cx);
+}

@@ -1,5 +1,4 @@
-//! Colors. The dashboard takes Homer's palette or the phone's, the native screens always take the
-//! phone's, as in the Kotlin app.
+//! Colors. The whole app takes Homer's palette or the phone's, whichever the user chose.
 
 use gpui::prelude::*;
 use gpui::{
@@ -266,8 +265,8 @@ impl Scheme {
                 false => mix(surface, card, 0.6),
             },
             container: card,
-            container_high: lift(card, if dark { 0.10 } else { 0.05 }),
-            container_highest: lift(card, if dark { 0.16 } else { 0.10 }),
+            container_high: lift(card, 0.10),
+            container_highest: lift(card, if dark { 0.16 } else { 0.18 }),
             outline: mix(surface, subtitle, 0.6),
             outline_variant: mix(surface, subtitle, 0.25),
             inverse_primary: primary,
@@ -339,8 +338,6 @@ pub struct Theme {
     pub(crate) on_top: Cell<bool>,
     /// What the host was last told about the icons of the status bar.
     pub(crate) dark_icons: Cell<Option<bool>>,
-    pub dashboard: Arc<Scheme>,
-    pub native: Arc<Scheme>,
     pub font_scale: f32,
     /// The cutout's rectangles in dp: left, top, right, bottom.
     pub cutouts: Vec<[f32; 4]>,
@@ -368,21 +365,19 @@ impl Theme {
             .into_iter()
             .map(|(name, argb)| (name, Hsla::from(rgba(argb.rotate_left(8)))))
             .collect();
-        let native =
-            Arc::new(Scheme::system(&colors, dark).unwrap_or_else(|| Scheme::fallback(dark)));
         let homer = (services.client.settings().theme == ThemeSource::Homer)
             .then(|| services.client.dashboard())
             .flatten()
             .and_then(|board| Scheme::homer(if dark { &board.dark } else { &board.light }, dark));
-        let dashboard = homer.map_or_else(|| native.clone(), Arc::new);
+        let scheme = homer
+            .or_else(|| Scheme::system(&colors, dark))
+            .unwrap_or_else(|| Scheme::fallback(dark));
         cx.set_global(Self {
-            active: RefCell::new(native.clone()),
+            active: RefCell::new(Arc::new(scheme)),
             server_bar: Cell::new(false),
             foot: Cell::new(gpui::px(0.)),
             on_top: Cell::new(false),
             dark_icons: Cell::new(None),
-            dashboard,
-            native,
             font_scale: services.platform.font_scale().clamp(0.7, 2.5),
             cutouts: services.platform.cutouts(),
         });
